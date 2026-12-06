@@ -756,3 +756,33 @@ def test_mutating_result_does_not_mutate_subsequent_parse_or_default_limits():
     assert host(parse_json(document))["user"] == "reader"
     assert document == before
     assert inventory_parser.DEFAULT_LIMITS is DEFAULT_LIMITS
+
+
+@pytest.mark.parametrize(
+    "roots",
+    [
+        [],
+        "/",
+        ["/"],
+        ["/var/log/../private"],
+        ["/var/log/*"],
+        ["/var/log/"],
+        ["/var/log", "/var/log"],
+        ["/var/log/x" + str(i) for i in range(41)],
+        [123],
+    ],
+)
+def test_explicit_log_root_proposals_are_bounded_literal_lists(roots):
+    data = {
+        "_meta": {"hostvars": {"node": {"inspector_log_roots": roots}}},
+        "all": {"hosts": ["node"]},
+    }
+    with pytest.raises(InventoryParseError) as error:
+        parse_json(data)
+    assert error.value.code == "INVALID_LOG_ROOTS"
+
+
+def test_explicit_log_root_proposals_accept_forty():
+    roots = [f"/var/log/x{i}" for i in range(40)]
+    data = {"_meta": {"hostvars": {"node": {"inspector_log_roots": roots}}}}
+    assert host(parse_json(data))["vars"]["inspector_log_roots"] == roots

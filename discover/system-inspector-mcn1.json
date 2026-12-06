@@ -1,0 +1,962 @@
+{
+  "format": "system-inspector-server",
+  "schema_version": "1.0",
+  "server": {
+    "id": "app-server-01",
+    "name": "mcn01",
+    "address": "192.168.1.137",
+    "port": 22,
+    "user": "ansible.admin",
+    "subsystem_id": "MCK"
+  },
+  "services": [
+    {
+      "id": "csd-decoder-0.service",
+      "name": "app-server-01: csd-decoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/csd-decoder/csd-decoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "decodemanager-0.service",
+      "name": "app-server-01: decodemanager-0",
+      "log_source": {
+        "active_path": "/var/log/mc/decodemanager/decodemanager-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "fax-decoder-0.service",
+      "name": "app-server-01: fax-decoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/fax-decoder/fax-decoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "gui.service",
+      "name": "app-server-01: gui",
+      "log_source": {
+        "active_path": "/var/log/mc/gui/mc2.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "iridecoder-0.service",
+      "name": "app-server-01: iridecoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/iridecoder/iridecoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "kafka2qpid.service",
+      "name": "app-server-01: kafka2qpid",
+      "log_source": {
+        "active_path": "/var/log/mc/kafka2qpid/kafka2qpid.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "ldap.service",
+      "name": "app-server-01: ldap",
+      "log_source": {
+        "active_path": "/var/log/mc/openldap/ldap.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lips-decoder-0.service",
+      "name": "app-server-01: lips-decoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/lips-decoder/lips-decoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-cs-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-cs-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-dsl-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-dsl-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsfix-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-imsfix-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-imsmob-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-imsmob-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-ps-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-ps-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-rcs-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-rcs-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-cs_891caca2.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-cs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-cs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-dsl_6e3c352c.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-dsl.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-dsl.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-imsfix_e606c084.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-imsfix.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsfix.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-imsmob_c9aa1f98.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-imsmob.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsmob.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-imsrcs_57579c26.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-imsrcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-imsrcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-ps_3752c95e.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-ps.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-ps.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-rcs_b4bd2df9.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-rcs.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-rcs.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipsreceiver-vmail-mcn1__lipsreceiver-vmail_085cb2ce.service",
+      "name": "app-server-01: lipsreceiver-vmail-mcn1 (lipsreceiver-vmail.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipsreceiver/lipsreceiver-vmail.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-cs-0__lipswriter-cs-0_b1e95b17.service",
+      "name": "app-server-01: lipswriter-cs-0 (lipswriter-cs-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-cs-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-cs-0__lipswriter-dsl-0_86af097e.service",
+      "name": "app-server-01: lipswriter-cs-0 (lipswriter-dsl-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-dsl-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-cs-0__lipswriter-ps-0_0faf4117.service",
+      "name": "app-server-01: lipswriter-cs-0 (lipswriter-ps-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-ps-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-dsl-0__lipswriter-cs-0_b1e95b17.service",
+      "name": "app-server-01: lipswriter-dsl-0 (lipswriter-cs-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-cs-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-dsl-0__lipswriter-dsl-0_86af097e.service",
+      "name": "app-server-01: lipswriter-dsl-0 (lipswriter-dsl-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-dsl-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-dsl-0__lipswriter-ps-0_0faf4117.service",
+      "name": "app-server-01: lipswriter-dsl-0 (lipswriter-ps-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-ps-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-ps-0__lipswriter-cs-0_b1e95b17.service",
+      "name": "app-server-01: lipswriter-ps-0 (lipswriter-cs-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-cs-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-ps-0__lipswriter-dsl-0_86af097e.service",
+      "name": "app-server-01: lipswriter-ps-0 (lipswriter-dsl-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-dsl-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "lipswriter-ps-0__lipswriter-ps-0_0faf4117.service",
+      "name": "app-server-01: lipswriter-ps-0 (lipswriter-ps-0.log)",
+      "log_source": {
+        "active_path": "/var/log/mc/lipswriter/lipswriter-ps-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "mp3-transcoder-0.service",
+      "name": "app-server-01: mp3-transcoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/mp3-transcoder/mp3-transcoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "outdated-eraser_mc-store-0.service",
+      "name": "app-server-01: outdated-eraser_mc-store-0",
+      "log_source": {
+        "active_path": "/var/log/mc/outdated-eraser/outdated-eraser-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "pcap-decoder-0.service",
+      "name": "app-server-01: pcap-decoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/pcap-decoder/pcap-decoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "urdencoder_2_0_22.service",
+      "name": "app-server-01: urdencoder_2_0_22",
+      "log_source": {
+        "active_path": "/var/log/mc/urdencoder/urdencoder_2_0_22.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "videocall-decoder-0.service",
+      "name": "app-server-01: videocall-decoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/videocall-decoder/videocall-decoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    },
+    {
+      "id": "voice-decoder-0.service",
+      "name": "app-server-01: voice-decoder-0",
+      "log_source": {
+        "active_path": "/var/log/mc/voice-decoder/voice-decoder-0.log",
+        "rotated_patterns": [],
+        "archives": [],
+        "parser_id": "parser-iso-utc",
+        "encoding": "utf-8",
+        "allow_symlink": false
+      }
+    }
+  ]
+}

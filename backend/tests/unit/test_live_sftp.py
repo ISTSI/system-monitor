@@ -321,3 +321,42 @@ async def test_real_sftp_nonretryable_trust_and_credential_failures(tmp_path, fa
             assert len(state.passwords) == (1 if failure == "password" else 0)
         finally:
             await engine.close()
+
+
+async def test_pcs_failover_between_local_node_logs_without_reconfiguring(tmp_path):
+    """Two physical sources for one PCS service; second path appears on migration."""
+    first, second = tmp_path / "node-a", tmp_path / "node-b"
+    for directory in (first, second):
+        (directory / "logs").mkdir(parents=True)
+    (first / "logs/app.log").write_bytes(line("before migration"))
+    async with endpoint(first) as (target_a, state_a), endpoint(second) as (target_b, state_b):
+        engine = LiveEngine(
+            LiveLimits(poll_seconds=0.02, merge_seconds=0.02, reconnect_max_seconds=0.1)
+        )
+        try:
+            await engine.start(
+                "pcs",
+                [
+                    live_source(
+                        target_a, process_id="source-a", server_id="node-a", server_name="Node A"
+                    ),
+                    live_source(
+                        target_b, process_id="source-b", server_id="node-b", server_name="Node B"
+                    ),
+                ],
+                20,
+            )
+            await until(lambda: engine.snapshot("pcs")["counters"]["received"] == 1)
+            (second / "logs/app.log").write_bytes(line("after migration", 1))
+            await until(lambda: engine.snapshot("pcs")["counters"]["received"] == 2, seconds=5)
+            events = engine.snapshot("pcs")["events"]
+            assert {event["process_id"] for event in events} == {"source-a", "source-b"}
+            assert len({event["event_id"] for event in events}) == 2
+            assert (
+                not state_a.commands
+                and not state_b.commands
+                and not state_a.writes
+                and not state_b.writes
+            )
+        finally:
+            await engine.close()

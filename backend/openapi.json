@@ -8705,6 +8705,14 @@
             "maxProperties": 1000,
             "title": "Parser Mapping"
           },
+          "new_subsystem_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 1000,
+            "title": "New Subsystem Names"
+          },
           "preserve_existing_documentation": {
             "type": "boolean",
             "const": true,

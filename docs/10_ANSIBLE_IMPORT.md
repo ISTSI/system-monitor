@@ -2,6 +2,21 @@
 
 ## Custom single-server JSON
 
+The wizard displays configured names for subsystem, credential, jump and parser
+choices while submitting their immutable IDs. **Create new subsystem** accepts a
+display name; optional mapping `new_subsystem_names` stages that name under a
+generated ID until the exact preview is committed. Existing subsystems cannot be
+renamed through this extension. Older clients which map only a new ID retain the
+legacy ID-as-name behavior. New named subsystems appear explicitly in the change
+preview. Technical identities and exact raw changes remain in optional details.
+
+Commit applies the returned topology immediately. Imported entities which have
+not been placed in any saved view appear in the current diagram through a local
+layout projection, without overwriting saved positions or creating an extra
+configuration transaction. Servers with more than five visible-view processes
+use their own scrollable list. Existing views which deliberately omit an entity
+already placed elsewhere retain that membership choice.
+
 Administrators can also choose **Import server JSON** on the selected System's
 topology page. This accepts a direct file with one `server` object and a
 `services` list, using independent schema version 1.0. The
@@ -100,7 +115,7 @@ transaction updates configuration, mappings and revision.
 
 **Import Ansible inventory files** is a required Administrator action on a selected System, not merely an external conversion recommendation. Both single-file static INI/YAML and uploaded companion-file bundles must work with no Ansible installation on the application server. Canonical JSON is an additional compatibility path for complex inventories.
 
-The wizard is: choose/create a target System → choose a new or existing inventory-source identity → upload files/bundle → select source files/format → parse safely → map groups/hosts/optional processes → review warnings and exact changes → revision-bound atomic commit. Display the target system name/ID and expected revision on every screen and confirmation. Inspectors cannot upload, preview, map, commit or invoke configuration import through forged endpoints. The process requires no target SSH until a separate approved access test/collection.
+The wizard is: choose/create a target System → choose a new or existing inventory-source identity → upload files/bundle → select source files/format → parse safely → map groups/hosts/optional processes → review warnings and exact changes → revision-bound atomic commit. Display the target system name and expected revision on every screen and confirmation, with immutable IDs in optional technical details. Inspectors cannot upload, preview, map, commit or invoke configuration import through forged endpoints. The process requires no target SSH until a separate approved access test/collection.
 
 ## Inputs and boundaries
 
@@ -158,3 +173,33 @@ The server keeps a sanitized normalized preview, mapping hash, content/manifest 
 See `contracts/inventory-import.schema.json`, `contracts/inventory-preview-binding.schema.json`, the direct-file examples, `examples/ansible/bundle/`, and its reproducible ZIP. `tools/inventory_fixture_reader.py` remains a bounded **package-only sample oracle**. The production parser is `backend/src/inspector/inventory_parser.py`; `inventory.py` implements staging, scope/authorization, reconciliation and commit. Unit tests cover the parser/reconciliation/bounds, MariaDB integration tests cover actual upload/commit and relational/permission boundaries, and browser tests exercise the mapping wizard. Exact executed commands/results belong in `progress/STATUS.md` and `verification/stage-7/`.
 
 Test ordinary INI (including extensionless), YAML nested groups, host-only imports, canonical JSON, companion-file bundles, repeated same-source imports, different target systems with identical aliases, address changes, preserved manual fields, stale/cross-project preview commits, unsupported/dangerous inputs and all role checks. The importer must continue working when Internet access is blocked. See AT102–AT114.
+
+## PCS Docker inventories (incremental cluster support)
+
+For Pacemaker-managed Docker resources with local node logs, the standalone
+[PCS exporter guide](../discover/PCS_EXPORT.md) describes conversion of one
+operator-provided cluster snapshot into canonical inventory JSON. An explicit
+reviewed resource-to-node manifest is required; runtime placement is not a
+source identity. Keep the generated cluster group as a server tag on import.
+The topology's PCS logical service list uses the selected project, explicit
+cluster tag and exact PCS resource name to group existing physical processes;
+actions reuse current historical/live multi-source endpoints and access
+checks. No new runtime discovery, privileges, API or persistence schema.
+
+## Explicit log-root proposals for large inventories
+
+Canonical JSON and structured YAML/companion variables optionally support
+`inspector_log_roots`: a list of 1–40 distinct literal non-root absolute
+Linux directory proposals. Every imported active, rotation and archive
+path must be below a proposed root, and every proposed root must contain
+an imported source. No root is approved by the importer, and the
+Administrator sees the proposed values in the exact changes before
+commit. Existing configured roots are preserved on reimport. If the
+effective root count exceeds the project-schema limit of 40,
+the preview reports ROOT_MAPPING_REQUIRED; the importer does not widen
+a set of child roots to a common parent automatically.
+
+The PCS exporter uses the explicit operator-selected --log-root as
+its root proposal, for example `"inspector_log_roots": ["/var/log/mc"]`.
+This handles a large set of sibling log directories without relaxing
+the connection schema or bypassing SSH access approval.

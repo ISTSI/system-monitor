@@ -1,5 +1,29 @@
 # 14 — MariaDB persistence, configuration and lifecycle
 
+The later **17 November topology sizing deployment to 8445** replaces only
+the frontend index and adds its immutable JS/CSS assets to the existing web
+mount. Backend, serving image, MariaDB schema `0016_optional_connection` and
+all container identities remain unchanged; no service restart, migration or
+SQL restore is needed. Previous index/assets and both deployment-attempt
+snapshots are retained. Artifact rollback uses
+`backend/.venv/Scripts/python.exe .cache/deploy_topology_sizing_8445_20261117.py rollback`.
+The source/browser hash gates, canonical mount comparison and scoped smoke
+session cleanup are recorded in `verification/topology-sizing-8445-20261117/`
+and [status](../progress/STATUS.md).
+
+The **17 November 2026 authorized 8445 import/topology deployment** changes its
+two read-only backend/web artifact mounts, retaining the image, dependency
+locks and schema `0016_optional_connection`. Stopped-service SQL/state/cache
+backups are verified before startup; all 49 canonical table hashes match the
+expected restart state. Final checks preserve all 43 stable tables, 33 original
+auth sessions, configuration/vault/TLS and state/cache bytes/ownership. Three
+old page-workspace leases expire normally and are verified field-for-field
+against the canonical 383-row SQL backup; only four recorded smoke sessions
+are removed. No SQL restore or migration is performed. Protected recovery
+material and artifact-only rollback instructions remain under
+`.secrets/topology-8445-20261117/`; public receipts and limitations are in
+`verification/topology-8445-20261117/` and [status](../progress/STATUS.md).
+
 The **19 October 2026 connectivity repair** performs no migration or SQL
 restore. After a clean restart exposed Windows cache-bind traversal failures,
 the separately protected existing cache archive was verified against the exact

@@ -45,6 +45,23 @@ Deletion must list affected processes, flows, views, saved investigations and ac
 
 Only Administrators write the shared semantic model and named view geometry. Inspectors may pan/zoom, expand/collapse and change personal pane layouts without writing the project. Separate semantic model undo/redo from transient viewport movement. Save transactions and explicit undo operations advance revisions. Debounce geometry persistence while dragging; do not emit a write for every animation frame.
 
+Entities which have no placement in any saved view are shown immediately in the
+current diagram with page-local fallback geometry and their required ancestors.
+Existing positions and membership in other named views are preserved. This
+projection changes no MariaDB data or exported configuration; explicit geometry,
+collapse or flow editing materializes the displayed additions in the current
+view's revision-checked transaction. Reload derives the same unplaced items,
+so importing does not require a tree-selection workaround. Large servers use
+an internal process viewport; scrolling and its connection-endpoint projection
+never rewrite entity IDs, ownership, flows or saved logical geometry.
+
+The page-local **Show unplaced elements** control makes this supplement explicit.
+Turning it off displays only the named view's saved membership; the URL retains
+that page's choice across reload without a shared browser store. Saving an
+explicit view selection turns the supplement off, and a successful inventory
+import turns it on. Intentionally omitted elements can therefore remain omitted
+without deleting them or changing another page.
+
 ## Configuration validation
 
 Check unique IDs and names, existing references, single ownership, valid connection chains and no jump cycles. The current release permits at most one jump hop: a target may reference a jump profile whose own jump ID is null. A jump profile need not correspond to a diagram server.

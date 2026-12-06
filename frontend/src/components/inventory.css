@@ -38,8 +38,11 @@ dialog:has(> .inventory-wizard) { width: min(1050px, calc(100vw - 40px)); }
 .inventory-host-heading h4 { font-size: 14px; margin: 0; }
 .inventory-host-heading > span { margin-left: auto; color: var(--si-text-muted); }
 .inventory-host .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inventory-subsystem-picker { min-width: 0; }
+.inventory-new-subsystem { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid var(--si-border); border-radius: 4px; }
+.inventory-new-subsystem p { margin: 0; }
 .inventory-process { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 15px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--si-border); }
-.inventory-process > code:nth-of-type(2), .inventory-process details { flex-basis: 100%; }
+.inventory-process > code, .inventory-process details { flex-basis: 100%; }
 .inventory-process > span { color: var(--si-text-muted); }
 .inventory-parsers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .inventory-warning, .inventory-warnings { color: var(--si-warning); }

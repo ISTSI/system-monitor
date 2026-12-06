@@ -100,4 +100,7 @@ export default {
   'The target/root approval expired; ask an Administrator.': 'Zatwierdzenie celu lub katalogów logów wygasło; skontaktuj się z administratorem.',
   'Source access changed; repeat the request.': 'Dostęp do źródła uległ zmianie; ponów żądanie.',
   'Single-server JSON requires one directly uploaded file; ZIP companions and multiple sources are unsupported.': 'JSON pojedynczego serwera wymaga jednego bezpośrednio przesłanego pliku; pliki towarzyszące ZIP i wiele źródeł nie są obsługiwane.',
+  'Enter a subsystem name of up to 256 characters without control characters.': 'Wpisz nazwę podsystemu zawierającą do 256 znaków, bez znaków sterujących.',
+  'A subsystem with this name already exists. Choose it from the list.': 'Podsystem o tej nazwie już istnieje. Wybierz go z listy.',
+  'New subsystem names must describe mapped new subsystems; existing subsystems cannot be renamed here.': 'Nazwy nowych podsystemów muszą dotyczyć przypisanych nowych podsystemów; nie można tu zmieniać nazw istniejących podsystemów.',
 } satisfies Record<string, string>;

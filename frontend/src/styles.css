@@ -692,3 +692,8 @@ body:has(.history-results-fullscreen) { overflow: hidden; }
 .pin-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .pin-summary > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pin-summary > button { flex-shrink: 0; }
+.pcs-services { padding: 0.8rem; min-height: 0; resize: none; }
+.pcs-services > summary { cursor: pointer; font-weight: 600; }
+.pcs-services > ul { list-style: none; padding: 0; margin: 0; }
+.pcs-services li { padding-block: 0.5rem; }
+.pcs-services .history-entry { display: flex; flex-wrap: wrap; gap: 0.4rem; }

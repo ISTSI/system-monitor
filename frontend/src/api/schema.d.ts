@@ -2832,6 +2832,10 @@ export interface components {
             parser_mapping: {
                 [key: string]: string;
             };
+            /** New Subsystem Names */
+            new_subsystem_names?: {
+                [key: string]: string;
+            };
             /**
              * Preserve Existing Documentation
              * @constant

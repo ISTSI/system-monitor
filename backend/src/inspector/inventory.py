@@ -12,6 +12,7 @@ import os
 import posixpath
 import re
 import threading
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -65,6 +66,7 @@ class MappingInput(topology.StrictInput):
     credential_mapping: dict[str, str] = Field(max_length=1000)
     jump_mapping: dict[str, str | None] = Field(max_length=1000)
     parser_mapping: dict[str, str] = Field(max_length=1000)
+    new_subsystem_names: dict[str, str] = Field(default_factory=dict, max_length=1000)
     preserve_existing_documentation: Literal[True]
     preserve_existing_layout: Literal[True]
     delete_missing_hosts: Literal[False]
@@ -396,6 +398,12 @@ PROCESS_FIELDS = ("name", "server_id", "pcs_resource_name", "log_source")
 
 def validate_extensions(parsed: dict) -> None:
     for host in parsed["hosts"]:
+        if "inspector_log_roots" in host.get("vars", {}) and not inventory_parser.valid_log_roots(
+            host["vars"]["inspector_log_roots"]
+        ):
+            raise DomainError(
+                "INVALID_LOG_ROOTS", "Invalid explicit inventory log-root proposals.", 422
+            )
         for index, process in enumerate(host["processes"]):
             error = next(_LOG_VALIDATOR.iter_errors(process.get("log_source")), None)
             if error is not None:
@@ -521,6 +529,26 @@ def reconcile(
                 "INVALID_MAPPING", "Parser mapping must resolve inside this system.", 422
             )
 
+    new_subsystem_names = mapping.get("new_subsystem_names", {})
+    mapped_subsystems = set(mapping["group_to_subsystem"].values()) | set(
+        mapping["host_to_subsystem"].values()
+    )
+    for subsystem_id, name in new_subsystem_names.items():
+        if (
+            re.fullmatch(ID_PATTERN, subsystem_id) is None
+            or subsystem_id not in mapped_subsystems
+            or subsystem_id in by_id["subsystems"]
+            or not isinstance(name, str)
+            or not name.strip()
+            or len(name) > 256
+            or any(unicodedata.category(char) == "Cc" for char in name)
+        ):
+            raise DomainError(
+                "INVALID_MAPPING",
+                "New subsystem names must describe mapped new subsystems; existing subsystems cannot be renamed here.",
+                422,
+            )
+
     def add_record(
         kind: str,
         alias: str,
@@ -617,9 +645,24 @@ def reconcile(
                 "INVALID_MAPPING", "Subsystem IDs must use the supported identifier syntax.", 422
             )
         if subsystem_id not in by_id["subsystems"]:
-            subsystem = dict(id=subsystem_id, name=subsystem_id, description="", tags=[])
+            subsystem = dict(
+                id=subsystem_id,
+                name=new_subsystem_names.get(subsystem_id, subsystem_id),
+                description="",
+                tags=[],
+            )
             value["subsystems"].append(subsystem)
             by_id["subsystems"][subsystem_id] = subsystem
+            if subsystem_id in new_subsystem_names:
+                records.append(
+                    dict(
+                        kind="subsystem",
+                        alias=subsystem_id,
+                        target_id=subsystem_id,
+                        status="added",
+                        changes=[dict(field="name", before=None, after=subsystem["name"])],
+                    )
+                )
         imported_tags = sorted(set(host["groups"]) & set(mapping["tag_only_groups"]))
         old_tags = prior.baseline.get("tags", []) if prior else []
         tags = sorted(
@@ -647,12 +690,43 @@ def reconcile(
             paths.extend(source.get("rotated_patterns", []))
             paths.extend(item["path_pattern"] for item in source.get("archives", []))
         roots = proposal_roots(paths)
+        root_hints = host.get("vars", {}).get("inspector_log_roots")
+        if root_hints is not None:
+            # Explicit uploaded proposals may consolidate many sibling log
+            # directories. Never infer a broad ancestor or approve it here.
+            def covered(path: str, root: str) -> bool:
+                return path == root or path.startswith(root + "/")
+
+            if not all(
+                any(covered(path, hint) for hint in root_hints) for path in roots
+            ) or not all(any(covered(path, hint) for path in roots) for hint in root_hints):
+                conflicts.append(
+                    dict(
+                        code="ROOT_MAPPING_REQUIRED",
+                        alias=alias,
+                        message="Explicit inventory log-root proposals must cover all imported log paths and each must contain an imported source.",
+                    )
+                )
+            else:
+                roots = sorted(root_hints)
         if any(root == "/" for root in roots):
             conflicts.append(
                 dict(
                     code="ROOT_MAPPING_REQUIRED",
                     alias=alias,
                     message="Top-level logs require an explicit confined path definition outside inventory import.",
+                )
+            )
+        combined_roots = sorted(
+            set(roots)
+            | set(existing_connection["allowed_log_roots"] if existing_connection else [])
+        )
+        if len(combined_roots) > inventory_parser.MAX_LOG_ROOTS:
+            conflicts.append(
+                dict(
+                    code="ROOT_MAPPING_REQUIRED",
+                    alias=alias,
+                    message=f"More than {inventory_parser.MAX_LOG_ROOTS} distinct log-root proposals. Supply explicit confined inspector_log_roots in the inventory or review existing roots; no automatic broadening is performed.",
                 )
             )
         connection = dict(
@@ -672,10 +746,7 @@ def reconcile(
             jump_connection_id=mapping["jump_mapping"].get(
                 alias, existing_connection["jump_connection_id"] if existing_connection else None
             ),
-            allowed_log_roots=sorted(
-                set(roots)
-                | set(existing_connection["allowed_log_roots"] if existing_connection else [])
-            ),
+            allowed_log_roots=combined_roots,
         )
         before = (
             dict(

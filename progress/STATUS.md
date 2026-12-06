@@ -1,5 +1,54 @@
 # Implementation status — version 3
 
+**17 November 2026 topology sizing fix — installed and browser-verified on 8445:**
+the diagram is directly capped at 650 CSS pixels, long explorer trees scroll
+independently, and narrow/200% layouts allow normal page scrolling with reachable
+controls. Six real-API workspace cases, eleven graph regressions, four
+actual-served cases and 39 frontend units pass; lint/typecheck/build pass.
+The frontend-only atomic update retains rollback assets and required no service
+restart or schema change. Refresh with Ctrl+F5. See the final dated entry.
+
+**17 November 2026 authorized deployment to 8445 — installed and verified:**
+the matching import/topology backend and frontend, zoom-preserving selection
+and Delete shortcut are installed. Four actual-served browser cases pass;
+all 49 tables matched the expected restart state before browser activity.
+Protected SQL/state/cache backups and the prior artifact mounts are retained.
+The final audit preserves all 43 stable tables, 33 original login sessions,
+original workspace identities/ownership and retained files; three old page
+leases expired under the documented rules. Only four test sessions were removed.
+Schema remains `0016_optional_connection`; 8449/8444/8457 are unchanged.
+Refresh 8445 with Ctrl+F5. See the final dated deployment entry.
+
+**17 November 2026 process Delete shortcut — verified on 8445 and preview 8457:**
+Administrators can select one process in the diagram and press Delete to open
+the existing impact preview, then confirm or cancel. Ordinary nodes and
+overflow rows use the same backend flow and Undo; typing, multiple/cleared
+selections and Inspectors are protected. **3** real-API source browser cases,
+**2** actual-served browser cases, **11** existing graph regressions and **39**
+frontend units pass. Build/typecheck and lint excluding generated cache pass.
+Refresh existing pages to load the shortcut. The 8449/8444 installations and Stage 08 remain
+unchanged. See the final dated entry.
+
+**17 November 2026 topology selection correction — verified on 8445 and preview 8457:**
+clicking services preserves the page's pan and zoom, including after an
+explorer/search reveal. Explicit reveal and Fit controls still navigate.
+All **11** component browser cases and **39** frontend units pass, with
+typecheck, build and lint excluding generated cache artifacts. The synthetic
+8457 preview now serves the fix; **4** actual-served browser cases pass for
+both roles and desktop sizes. The authorized 8445 deployment includes the same
+fix. Refresh existing pages. The 8449/8444 environments retain their previous builds.
+See the final dated entry; the Stage 08 qualification gate remains open.
+
+**17 November 2026 import/topology follow-up — verified, installed on 8445:**
+mapping and review use human-readable names; successful import immediately
+updates the current diagram; server cards scroll internally above five visible
+processes. Real MariaDB/API checks (**21**), application browser checks (**8**),
+component browser checks (**6**), focused backend units (**194**) and frontend
+units (**39**) pass. Port 8445 now serves the authorized 17 November package.
+The separate synthetic 8457 preview is now running for manual review. Details
+are in the final dated entries;
+Stage 08 qualification remains open.
+
 **19 October 2026 supervisor recovery — verified:** the existing local 8445
 application was restarted after a database-lock probe timed out across host
 standby/VM resume. All three installed HTTPS origins are ready again. All 49
@@ -5415,3 +5464,939 @@ No monitored-host authentication, SSH command, discovery-script execution,
 upload into existing systems, schema migration, dependency download, unrelated
 service restart, push or native/offline qualification has occurred. The
 separate Stage 08 Ubuntu/Rocky and strict clean-host gates remain open.
+
+## 17 November 2026 — Readable import mapping, immediate diagrams and server scrolling
+
+The user reported opaque identifiers in the import wizard, an imported
+79-process host appearing only after tree selection, and the need to scroll
+inside servers above five processes. This source follow-up fixes those three
+behaviours. **It is not deployed.** The retained 8445 installation remains on
+the verified 16 November build, with no retained application/DB changes.
+
+Ordinary import source, subsystem, saved-credential, jump, parser and review
+labels now use names. Raw immutable identifiers remain request values and are
+available in optional technical details. A named subsystem can be staged in the
+wizard through additive optional `new_subsystem_names`; it appears in the exact
+preview and is created only by the existing atomic commit. Existing subsystem
+renames and invalid/duplicate names fail validation. Old mappings remain valid;
+project interchange 2.0 and MariaDB schema 0016 are unchanged.
+
+The successful commit's returned topology now updates the workspace directly.
+Entities without placement in any saved view appear immediately in a derived
+layout of the current named view, including their required ancestors. Saved
+positions, other named views and model identities are preserved. Explicit
+diagram edits can materialize the additions. The page-local **Show unplaced
+elements** checkbox exposes this supplement; turning it off shows the exact
+saved selection and persists only in that page's URL. Reload creates a fresh
+server-issued workspace without changing another page or shared configuration.
+
+Servers with more than five view-member processes display a bounded native
+scroll pane. Wheel and keyboard navigation do not pan/zoom the canvas; tree or
+search selection reveals the actual process row. Process-specific flow handles
+project onto the server, with marked proxies for offscreen endpoints, while
+original process/flow IDs remain unchanged. Drag/resize maps display changes
+back to logical geometry rather than saving the compact card's height over its
+children. The topology page, canvas and explorer are bounded to the browser
+viewport, preventing a long tree from pushing the diagram below the screen.
+
+Changed implementation files: `backend/src/inspector/inventory.py`, its
+reconciliation unit tests, inventory contract/generated OpenAPI and API types;
+`InventoryImport.tsx`, `inventory.ts`, new `inventoryDisplay.ts`, import styles;
+`SystemWorkspace.tsx`, new `topology-view.ts`; `TopologyGraph.tsx`, new
+`topology-overflow.ts` and component CSS; EN/PL Help and Polish translations.
+New frontend units cover readable labels, derived placements and compact
+geometry. New real-component flow harness and real-MariaDB application browser
+spec cover scrolling/reveal/import/window isolation. Domain/API/UI/import docs,
+README, decisions and traceability describe the final behaviour.
+
+Commands actually run (`PY = backend/.venv/Scripts/python.exe`,
+`NODE = .toolchains/node-v24.22.0-win-x64/node.exe`; frontend-relative Node paths
+use `../`):
+
+| Command | Actual result |
+|---|---|
+| `PY -m pytest backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_inventory_reconcile.py backend/tests/unit/test_server_import.py backend/tests/unit/test_inventory_limits.py backend/tests/unit/test_inventory_workers.py -q -rs` | **194 passed**. |
+| `PY -m ruff format --config backend/pyproject.toml backend/src/inspector/inventory.py backend/tests/unit/test_inventory_reconcile.py`, then `ruff check` on the same files | **PASS**. |
+| `PY -m mypy --config-file backend/pyproject.toml backend/src/inspector/inventory.py` | **PASS**. |
+| `PY -m inspector.cli openapi --output backend/openapi.json` with `INSPECTOR_CONFIG_FILE` pointing to `examples/deployment-policy.example.yaml`; pinned `openapi-typescript/bin/cli.js backend/openapi.json -o frontend/src/api/schema.d.ts` | Generated matching schemas/types; no serving process contacted. |
+| `PY tools/validate_schemas.py` | **PASS**: 21 schemas, 103 positive instances, 36 negative rejections, 21 YAML files. |
+| From frontend: `NODE --experimental-strip-types --test tests/*.test.mjs` | **39 passed** (19 new import/view/overflow cases). |
+| `PY scripts/frontend.py typecheck`; frontend `NODE scripts/check-api-types.mjs`; scoped ESLint on changed TS/TSX/tests and harnesses | **PASS**. |
+| `PY scripts/frontend.py build` | **PASS**; final assets `index-DFMXpqai.js`, `index-C6JOJ3uk.css`. |
+| Pinned Playwright with `--config=e2e/topology_overflow.playwright.config.ts` | **2 passed**: real React Flow scroll/reveal/proxy endpoints and drag-to-create original process flow. Receipt `verification/topology-overflow/browser.json`. |
+| Pinned Playwright with `--config=e2e/help.playwright.config.ts` | **4 passed**: Administrator/Inspector × EN/PL offline Help. Receipt `verification/stage-8/help-browser-source.json`. |
+| `PY scripts/verify_stage7.py inventory --suffix s7_ui_1711a` | **21 passed in 27.81s**, real disposable MariaDB inventory/diagnostics API regression. `verification/stage-7/s7_ui_1711a.log` and `-command.json`. |
+| `PY scripts/frontend.py e2e import_topology_followup.spec.ts` | **3 passed in 32.6s**, final attempt4. 79-process import at 1920×1080 and 1280×720, plus atomic named-subsystem staging. |
+| `PY scripts/frontend.py e2e inventory.spec.ts --grep 'Administrator directly imports'` | **5 passed in 28.7s**, final attempt2: INI, extensionless hosts, YAML, canonical JSON and companion ZIP with stable reimports. |
+| `PY .cache/import_topology_browser_20261117.py stop`; `PY .cache/record_import_topology_verification_20261117.py` | **PASS**: only the fresh synthetic 8457 service stopped; public verification receipt records `Running=false`. |
+| `git diff --check` | **PASS**; normal Windows LF/CRLF notices only. |
+
+Real application browser runs use `INSPECTOR_E2E_URL=https://localhost:8457`,
+`INSPECTOR_E2E_INVENTORY_FIXTURE` pointing to the absolute
+`.state/import-topology-browser-20261117/public-fixture.json` and
+`INSPECTOR_E2E_ACCOUNTS` pointing to the corresponding protected account file in
+`.secrets/`. The browser DB is fresh `inspector_test_s7_web_18fab53aea`;
+the API run uses `inspector_test_s7_ui_1711a`. Current built frontend assets are
+routed by the fixture harness; all API/authentication/MariaDB actions are real.
+The legacy-format run additionally uses `INSPECTOR_E2E_LOCAL_ASSETS=1`.
+Reports are `verification/stage-7/import-topology-followup-20261117-attempt4.json`
+and `import-topology-formats-20261117-attempt2.json`. The public aggregate receipt
+is `verification/import-topology-followup-20261117/verification.json`.
+
+Assertions cover immediate first-row visibility before tree selection/reload,
+unchanged saved view/revision, five-row internal scrolling through all 79 rows,
+stable graph viewport during scrolling, selection/reveal, read-only Inspector
+use, different-system and same-system pages in the same browser context, and
+URL-scoped visibility toggles surviving reload without affecting another page.
+Final light/dark Administrator/Inspector screenshots are retained under
+`verification/import-topology-followup-20261117/attempt4/`; the named mapping
+and 1280×720 dark topology were visually inspected after the final run.
+
+Earlier failed attempts remain recorded. They exposed an unmeasured/zero-height
+React Flow host and, subsequently, a 2644px canvas caused by the long explorer
+stretching the page; the host and scoped viewport layout were corrected.
+The first legacy-format harness read collapsed technical IDs with `innerText`;
+it now uses `textContent`, retains identity comparisons and explicitly asserts
+UUID shape. A compact-layout unit case also caught a dragged later sibling
+jumping across its original logical gap; projection now handles that movement
+without changing stored geometry semantics. No failing assertion was relaxed.
+
+The user's `discover/system-inspector-mcn1.json` and discovery scripts were not
+read, executed, modified or uploaded. Verification used generated synthetic
+79-process data. No monitored host, real SSH credential, retained System,
+deployment, migration, dependency download, unrelated service or remote push
+was involved. The synthetic fixture's databases/evidence remain retained and
+its serving container is stopped. Stage 08 native Ubuntu/Rocky and strict
+clean-host offline qualification remain open.
+
+## 17 November 2026 — Manual import/topology preview on 8457
+
+After the user asked where to see the changes, the existing isolated synthetic
+fixture was restarted for manual review at **https://localhost:8457**. This
+supersedes the fixture's stopped state recorded after automated verification.
+The retained 8445 installation remains on its 16 November build.
+
+Ignored helper `.cache/start_import_topology_preview_20261117.py` validates the
+disposable schema/service/loopback port through the existing fixture guard,
+checks the three built frontend hashes against the successful verification
+receipt, freezes `frontend/dist` under the fixture's `preview-web/`, and mounts
+it read-only at `/workspace/backend/src/inspector/web`. This nested mount makes
+the application serve the tested UI directly, without browser asset routing.
+Only `import-topology-browser-20261117` is started with `up --detach --no-deps
+--pull never`. Existing synthetic accounts/data and schema are preserved; no
+image download, migration or monitored-host connection is involved.
+
+`PY .cache/start_import_topology_preview_20261117.py` **passes** with access to
+the local Docker Desktop pipe. Initial sandbox-only attempts fail with pipe
+access denied before starting a service; the successful execution uses the
+same explicit local endpoint and protected Docker configuration as the fixture
+helper. `PY -m py_compile` on the new helper and `git diff --check` pass.
+The local development TLS certificate and generated preview credentials stay
+under `.secrets/import-topology-browser-20261117/`.
+
+The standalone actual-served browser smoke **passes in 1.97 seconds** with no
+request/asset routing. Certificate-verified readiness returns 200; served
+index/JS/CSS hashes match the three previously verified files. Synthetic login
+opens **Synthetic import A 2d42be9d**, whose imported server contains 79 services
+(80 processes including the existing worker). The first imported row is in the
+viewport, and **Show unplaced elements** is checked. The browser logged out and
+closed; the preview stays running for the user. No configuration/account
+definition was changed. Receipt and screenshot:
+`verification/import-topology-followup-20261117/manual-preview/receipt.json`
+and `served-79-service-preview.png` in the same directory.
+
+## 17 November 2026 — Preserve topology pan and zoom on service selection
+
+The user requested that clicking a service keep the current graph focus and
+zoom. Two automatic fitting paths caused viewport changes: an earlier reveal
+left a nonzero counter, so later selections repeated its fit; controlled node
+measurement also repeated the initial whole-diagram fit. `TopologyGraph.tsx`
+now reads the current selection only when a new explicit reveal is requested,
+and its measured-diagram helper skips automatic fitting once the current view
+key is ready. Ordinary and additive service selection still update selected
+state and documentation. Initial view fitting, explorer/search reveals and
+explicit Fit diagram/Fit selection controls remain available.
+
+Changed files for this correction: `frontend/src/components/TopologyGraph.tsx`,
+`frontend/e2e/topology_overflow.harness.tsx`,
+`frontend/e2e/topology_overflow.spec.ts`, `docs/06_UI_UX.md`,
+`docs/12_TRACEABILITY.md` and this status. Existing unrelated worktree changes
+were preserved. Requirement evidence: R08–R10/R34/R37/R49.
+
+Commands actually run from the repository root
+(`PY = backend/.venv/Scripts/python.exe`):
+
+| Command | Actual result |
+|---|---|
+| `PY scripts/frontend.py e2e --config=e2e/topology_overflow.playwright.config.ts --grep 'overflow, editable, 1920x1080'` before correction | **1 failed**, reproducing changed viewport transform on ordinary service selection after a reveal and manual zoom/pan. |
+| Full component browser command below after changing only the reveal trigger | **9 failed, 2 passed**; retained regressions exposed repeated initial diagram fitting. |
+| The same focused browser command after both corrections | **1 passed**. |
+| `PY scripts/frontend.py e2e --config=e2e/topology_overflow.playwright.config.ts` after both corrections | **11 passed**, zero skips/flaky/unexpected results, in 64.47 seconds. |
+| `PY scripts/frontend.py test` | **39 passed**; generated API types match the backend OpenAPI. |
+| `PY scripts/frontend.py typecheck` | **PASS**. |
+| `PY scripts/frontend.py build` | **PASS**, including TypeScript; final assets `index-B4TS3bWB.js` and `index-C6JOJ3uk.css`. Vite retains its large-chunk advisory. |
+| `PY scripts/frontend.py lint` | **FAIL**: 130 parser errors from an existing nested ESLint config in generated `frontend/.cache/stage2-8444-recovery`, producing ambiguous `tsconfigRootDir` inference. |
+| `PY scripts/frontend.py lint --ignore-pattern .cache/**` | **PASS** across source/tests/config, excluding generated cache artifacts. Scoped ESLint on the changed component/spec/harness also passes. |
+| `git diff --check` | **PASS**; normal Windows LF/CRLF notices only. |
+
+The nine new browser cases cover eight combinations of ordinary process nodes
+and overflow lists, editable/read-only modes, 1920×1080 and 1280×720, plus
+independent views in two pages of one browser context. Real Zoom in and mouse
+pan are followed by ordinary/Ctrl-additive clicks and exact viewport-transform
+comparisons. Repeated explicit reveal, both Fit controls and light/dark theme
+changes are checked. The original scrolling/flow-endpoint and connection
+creation cases also pass. This is a real React Flow component harness with
+synthetic data; no backend or authentication is involved.
+
+Receipts are retained under `verification/topology-selection-viewport/`:
+`before-fix-browser.json`, `before-fix-error-context.md`,
+`after-reveal-trigger-fix-browser.json` and final `after-fix-browser.json`.
+Eight screenshots cover compact/overflow, both sizes and both themes. The
+compact light and overflow dark screenshots were visually inspected at each
+size. The test-only Vite service was torn down; port 5194 has zero listeners.
+
+Backend/MariaDB/SSH integration and installed-application browser tests were
+not run because this correction changes only frontend navigation and uses
+the isolated component fixture. No real credentials/data, monitored hosts,
+existing application services, deployment, migration or remote push were
+touched. The frozen synthetic 8457 manual preview retains its earlier build.
+Next: review this source correction; Stage 08 native Ubuntu/Rocky and strict
+clean-host offline qualification remain separate and open.
+
+## 17 November 2026 — Install and verify the zoom correction on preview 8457
+
+The user's follow-up identified **localhost:8457** as the affected instance.
+Inspection confirmed it still served `index-DFMXpqai.js` from the earlier
+frozen frontend. The preview now serves the previously verified
+`index-B4TS3bWB.js`; CSS is unchanged. This supersedes the earlier source-only
+and frozen-preview state for the zoom correction. Existing pages need refresh.
+
+Ignored helper `.cache/update_topology_zoom_preview_20261117.py` validates the
+synthetic fixture/schema/loopback boundary and the passing 11-case component
+receipt, verifies the existing served index/assets against the frozen files
+with the generated CA and hostname checks, and preserves the original index
+and assets under
+`.state/import-topology-browser-20261117/preview-web-before-zoom-06f7472d4ecc/`.
+It adds the new content-addressed JS asset and atomically replaces only
+`preview-web/index.html`, then checks all three served hashes and readiness.
+The old asset remains available to existing pages. No Docker action, backend
+restart, database migration or configuration change was required. The earlier
+start helper now accepts this verified preview manifest for future starts.
+
+Commands actually run:
+
+| Command | Actual result |
+|---|---|
+| `PY .cache/update_topology_zoom_preview_20261117.py inspect` | Initial sandbox run could not read the protected generated TLS certificate (`PermissionError`). Reviewed escalation **passes**: old served assets match the frozen preview, new build differs as expected. |
+| `PY .cache/update_topology_zoom_preview_20261117.py install` | **PASS** with reviewed access to the generated certificate: rollback files retained, all new served asset hashes match, readiness 200; no service restart. |
+| `NODE .cache/verify_topology_zoom_served_8457_20261117.mjs` | **4 actual-served browser cases pass** using the protected synthetic accounts: Administrator/Inspector × 1920×1080/1280×720; no asset/request routing. |
+| `PY -m py_compile .cache/update_topology_zoom_preview_20261117.py .cache/start_import_topology_preview_20261117.py`; `NODE --check .cache/verify_topology_zoom_served_8457_20261117.mjs` | **PASS**. |
+| `git -c core.safecrlf=false diff --check` | **PASS**. |
+
+`PY` is `backend/.venv/Scripts/python.exe`; `NODE` is
+`.toolchains/node-v24.22.0-win-x64/node.exe`. An earlier inline inspection
+attempt failed in PowerShell quoting before contacting the preview; the
+file-based guarded helper above replaced it.
+
+The real served UI preserves exact zoom/pan transforms through ordinary and
+Ctrl-additive process clicks after explorer reveal, repeated explicit reveal
+and Fit controls still work, and duplicated pages have independent server-issued
+workspaces. Configuration hashes remain unchanged for both roles. Four
+screenshots were captured; Administrator light and Inspector dark views were
+visually inspected. There are zero browser errors and external requests.
+Evidence: `verification/topology-selection-viewport-8457/frontend-update.json`,
+`browser.json` and adjacent screenshots.
+
+The checker closed its isolated browser contexts without account-wide logout,
+preserving the user's manual login. The preview remains running. No account
+definition, preference, shared topology, backend, schema, retained log data,
+8445/8449/8444 installation or monitored host was changed. Browser verification
+created only its own synthetic login sessions/page workspaces. The separate
+Stage 08 native/offline qualification gate remains open.
+
+## 17 November 2026 — Delete key opens process deletion preview on 8457
+
+The requested Delete shortcut now enters the same deletion impact preview as
+**Delete selected**. An Administrator selects one process with focus inside the
+diagram, presses Delete, reviews related flows/views and confirms or cancels.
+React Flow's native deletion remains disabled; only the existing confirmed,
+revision-checked backend configuration transaction removes the process. Undo
+restores its stable identity, flows and saved geometry.
+
+`TopologyGraph.tsx` handles key capture so server-list keyboard bubbling cannot
+swallow Delete. It ignores typing, modifiers, repeats, IME composition,
+multiple/cleared selections, saving and actual modal dialogs. `SystemWorkspace`
+provides the callback only for writable Administrator state and prevents
+concurrent delete previews. Administrator personal reveal views can still
+preview process deletion without enabling shared geometry edits. The bundled
+EN/PL keyboard help describes the shortcut. No API/backend/schema changes were
+needed.
+
+Changed files: `frontend/src/components/TopologyGraph.tsx`,
+`frontend/src/components/SystemWorkspace.tsx`, `frontend/src/i18n/topology.pl.ts`,
+new `frontend/e2e/topology_delete.spec.ts`, `README.md`, `docs/06_UI_UX.md`,
+`docs/12_TRACEABILITY.md` and this status. Unrelated existing changes were
+preserved. Requirement evidence: R05/R08/R10/R37/R39/R49.
+
+Commands actually run (`PY = backend/.venv/Scripts/python.exe`,
+`NODE = .toolchains/node-v24.22.0-win-x64/node.exe`; browser argv below are
+frontend-relative and use the corresponding `../` Node path):
+
+| Command | Actual result |
+|---|---|
+| `NODE node_modules/@playwright/test/cli.js test topology_delete.spec.ts` with local built assets routed to the running synthetic API | Final **3 passed in 9.65s**, zero failures/skips/flaky results. |
+| Same command with `INSPECTOR_E2E_SERVED_ASSETS=1` and `--grep 'overflow rows\|Inspector Delete'` | **2 passed in 6.88s** against actual 8457 files, without asset routing. |
+| `PY scripts/frontend.py e2e --config=e2e/topology_overflow.playwright.config.ts` | **11 passed**: existing zoom/pan/reveal/scroll/connection and same-context page regressions. |
+| `PY scripts/frontend.py test` | Final **39 passed**; API type parity and EN/PL placeholder/key checks pass. |
+| `PY scripts/frontend.py typecheck`; `PY scripts/frontend.py build` | **PASS**; final assets `index-B467Txdf.js` and `index-C6JOJ3uk.css`. Existing Vite large-chunk advisory remains. |
+| `PY scripts/frontend.py lint --ignore-pattern .cache/**`; scoped ESLint on the new spec | **PASS**. Generated recovery-cache exclusion is the same documented workaround as earlier entries. |
+| `PY -m py_compile .cache/update_topology_delete_preview_20261117.py .cache/start_import_topology_preview_20261117.py` | **PASS**. |
+| `PY .cache/update_topology_delete_preview_20261117.py install` | **PASS** with reviewed access to the generated synthetic certificate: all three actual served hashes match the tested build; readiness 200. |
+| `git -c core.safecrlf=false diff --check` | **PASS**. |
+
+Browser runs explicitly use `INSPECTOR_E2E_URL=https://localhost:8457`, the
+existing synthetic `public-fixture.json` and protected generated account file,
+and `INSPECTOR_E2E_REPORT_STAGE=stage-2` with report names
+`topology-delete-key-source` or `topology-delete-key-served`. Receipts are under
+`verification/stage-2/`. Tests create fresh **Synthetic Delete key** Systems;
+only those test processes/flows/views are deleted and restored through Undo.
+They verify Cancel leaves the complete model unchanged, exact affected-entity
+removal, Inspector no-op, typing and selection guards, and independent
+same-context duplicated page workspaces. They do not log out the account;
+their own workspace leases are explicitly detached.
+
+Earlier failed receipts remain separate: an initial test helper shadowed Node's
+`process` binding; the first real run exposed a production guard that mistook
+the hidden nonmodal historical results region (`dialog[open]`) for a modal.
+The shortcut now checks `dialog:modal`. A later attempt reached the normal
+eight-workspace account ceiling while failed-test leases were still retained;
+verification resumed after those leases expired. No quota was increased and
+the user's login was not revoked. Temporary diagnostic code was removed before
+the final typecheck/lint/browser pass.
+
+The frontend-only update uses the existing read-only preview bind. The guarded
+helper verifies the passing source receipt and old served files, retains the
+old index/assets under
+`.state/import-topology-browser-20261117/preview-web-before-delete-1cf5d41567bc/`,
+adds the new JS asset and atomically replaces only `index.html`. No service was
+restarted. The start helper accepts this verified frontend manifest for future
+starts. Receipt:
+`verification/topology-delete-key-20261117/preview-8457/frontend-update.json`.
+Source and served screenshots are retained in that parent evidence directory;
+the actual-served Administrator impact preview was visually inspected.
+
+The preview remains running. No existing user System or discovery JSON,
+account definition, preference, backend, serving configuration, schema,
+retained logs, 8445/8449/8444 installation or monitored host was changed.
+There was no dependency download, migration or remote push. The serving
+FastAPI/MariaDB deletion and Undo transactions were exercised by the browser
+tests; no separate backend suite was required for this frontend-only change.
+Next: review this narrow topology follow-up; Stage 08 native/offline
+qualification remains separate and open.
+
+## 17 November 2026 — Authorized current import/topology deployment to 8445
+
+The user explicitly requested **Deploy the changes to 8445**. The installed
+package includes readable import mapping/review, staged named subsystems,
+immediate imported-process placement, five-row overflow server lists,
+zoom-preserving selection and the process Delete shortcut. The matching
+backend update changes only `src/inspector/inventory.py` relative to the
+previous frozen 16 November retry2 package; its generated OpenAPI metadata is
+also updated. Dependency files, image and migrations remain identical, with
+schema **0016_optional_connection**. Existing shared model and log data were
+not edited to demonstrate the deployment.
+
+Ignored helper `.cache/deploy_topology_8445_20261117.py` reuses the established
+guarded deployment, backup, runtime and rollback implementation with new
+immutable `.state/`, `.secrets/` and `verification/topology-8445-20261117/`
+directories. It verifies the passing source/browser reports, backend delta,
+unchanged locks/migrations and the preview's exact three current UI hashes.
+The two bundled license files are independently checked and retained, as are
+all older hashed frontend assets. Preflight verifies 8445's exact loopback
+identity, restricted runtime, schema and absence of active collection/live
+work or inventory staging. Only its backend/web read-only mounts are switched.
+
+Only 8445 was stopped for a consistent backup. The protected SQL gzip is
+**194,803,256 bytes**; state/cache archives verify member bytes, modes and
+ownership. The vault key is excluded from the state archive and its separate
+32-byte recovery source is verified. The stopped snapshot computes expected
+restart changes; after the same service/image restarts, canonical hashes of
+**all 49 tables** match that expected state before browser activity. Full
+state/cache and protected configuration/vault/TLS checks also pass.
+
+Commands actually run (`PY = backend/.venv/Scripts/python.exe`,
+`NODE = .toolchains/node-v24.22.0-win-x64/node.exe`):
+
+| Command | Actual result |
+|---|---|
+| `PY -m pytest backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_inventory_reconcile.py backend/tests/unit/test_server_import.py backend/tests/unit/test_inventory_limits.py backend/tests/unit/test_inventory_workers.py -q -rs` | **194 passed in 1.67s**. |
+| Ruff check on `inventory.py` and its reconciliation tests; scoped mypy on `inventory.py` | **PASS**. |
+| `PY .cache/deploy_topology_8445_20261117.py build` | **PASS**, after correcting an initial package-check assumption: the preview receipt hashes three UI files, while the build also contains two mandatory license files. All five are checked explicitly. |
+| Same helper `preflight`, then `deploy` with reviewed local Docker/protected-file access | **PASS**: consistent backups, exact 49-table startup preservation, restricted runtime, served files and installed named-subsystem input contract. |
+| `PY .cache/audit_topology_8445_20261117.py` | **PASS**, independent read-only backend/module, container-security, installed-file, HTTPS/hostname/readiness and served-asset audit. |
+| `SI_VERIFY_TOPOLOGY_8445=1 NODE .cache/verify_topology_8445_20261117.mjs` | Final **4 browser cases pass**, both roles × 1920×1080/1280×720, ten screenshots, zero browser problems or WebSocket attempts. |
+| `PY .cache/final_topology_preservation_8445_20261117.py record-logins`; deployment helper `cleanup` | **PASS**: four exact smoke login timestamps recorded, only those four auth sessions removed; all eight owned test workspaces acknowledged detached. No account-wide logout. |
+| Final preservation helper `verify` | **PASS** after validating documented workspace expiry against the verified SQL backup; details below. No SQL writes by the audit. |
+| `PY -m py_compile` on the new deployment/audit helpers; `NODE --check` on the browser verifier; embedded read-only program compilation | **PASS**. |
+| `git -c core.safecrlf=false diff --check` | **PASS**. |
+
+The installed browser uses the existing synthetic **stage3-fixture-a** only.
+It verifies normal/Ctrl-additive selection at an explicitly zoomed/panned view,
+repeated reveal and Fit controls, same-context independent page workspaces,
+Administrator Delete preview followed only by Cancel, Inspector no-op and the
+read-only import wizard's named target/source presentation. Model/preferences
+hashes remain unchanged. Both accounts keep their existing Polish language;
+light/dark graph captures are inspected. English installed rendering and an
+installed import commit/confirmed deletion were not exercised: those mutation
+paths already passed against fresh synthetic Systems on 8457, and deployment
+verification preserves the retained configuration. The actual 8445 Delete
+preview and representative graph screenshots were visually inspected.
+
+Two failed browser-helper attempts remain as `browser-attempt1.json` and
+`browser-attempt2.json`. They exposed a locator matching both process wrapper
+and button, then a test viewport with the second process offscreen after
+reveal. The corrected check targets the actual button and explicitly fits the
+diagram before manual zoom/pan; its exact viewport-retention assertions are
+unchanged. All login/session/workspace IDs from those attempts remain in the
+protected cleanup ledger and final audit scope.
+
+The first final metadata audit correctly stopped when original workspace rows
+differed from their immediate restart hashes. Creating the smoke workspaces
+normally expires older due leases (`services.py`); this is independent of
+configuration or log retention. The final checker reads only constrained
+workspace data from the verified, CRC-checked SQL gzip, with a measured exact
+**1,315,749,356-byte** decompressed bound, 8 MiB line/statement bounds and an
+explicit row limit. SQL is never executed. The parser supports the backup's
+multiline VALUES form and proves all **383 original rows** against both the
+stopped and expected-startup canonical hashes before applying any comparison
+normalization. The initial too-small byte bound and single-line assumption
+are recorded as failed audit-helper attempts in protected diagnostics.
+
+The successful read-only audit verifies exact original keys, owners and every
+workspace field. Exactly **three** original detached leases became expired
+with only the expected revision increment; their unchanged expiry timestamps
+were already due before the first smoke workspace was created. Only that
+documented state transition is normalized in the in-memory hash comparison.
+All **six metadata tables** otherwise match after excluding only the ledgered
+eight test workspaces and four login audit entries. All **33 original auth
+sessions** retain their keysets and non-activity fields; the allowed monotonic
+`last_seen_us` rule found **zero** changed original activity timestamps.
+All **43 stable table counts/checksums**, state/cache bytes/modes/ownership,
+configuration/vault/TLS, frozen artifacts and other container identities pass.
+No original database row was rewritten to make the audit pass.
+
+Evidence: `verification/topology-8445-20261117/{build,preflight,backup,installed,installed-contract,independent-audit,browser,session-cleanup,final-preservation}.json`
+and adjacent screenshots. Protected SQL/state/cache recovery material,
+original Compose configuration, session ledger and `ROLLBACK.txt` remain under
+`.secrets/topology-8445-20261117/`. Artifact rollback uses
+`PY .cache/deploy_topology_8445_20261117.py rollback`, restoring the prior
+backend/web mounts with the same image/schema and current data, without SQL
+restore, migration or session revocation.
+
+8445 remains running; refresh existing pages with **Ctrl+F5**. The 8449, 8444
+and 8457 services were not changed, and no monitored host, real discovery JSON,
+remote repository, image download or offline release archive was touched.
+Documentation updates are `README.md`, `docs/12_TRACEABILITY.md`,
+`docs/14_MARIADB.md` and this status. The separate Stage 08 native Ubuntu/Rocky
+and clean-host offline qualification gate remains open.
+
+## 17 November 2026 — Topology height correction and authorized 8445 deployment
+
+The user reported an excessively tall topology canvas and explicitly requested
+a fix and deployment to **https://localhost:8445 after testing**. The pre-change
+read-only audit confirmed that 8445 already served B467Txdf/C6JOJ3uk with the
+earlier structural `:has` layout rules. The exact desktop screenshot was not
+reproduced in a fresh current-bundle page; no stored layout corruption or
+configuration reset is claimed. A real compact-window failure was reproduced:
+at 640×360, the topology scrollport could become zero-height and make Fit
+unreachable. Before-fix bounds and screenshots are retained.
+
+Implemented explicit URL-derived `topology-application` and `topology-panel`
+classes instead of structural `:has` dependencies. Desktop page bounds and
+independent explorer scrolling remain enforced, and the graph itself now has
+a direct **650 CSS pixel** maximum. At widths up to 900px, normal page scrolling
+keeps stacked controls and selected rows reachable while the graph remains
+430px high and the explorer tree remains bounded. Entity IDs, stored positions,
+selection/zoom semantics and other windows' state are unchanged.
+
+Changed source: `frontend/src/App.tsx`, the topology wrapper in
+`frontend/src/components/SystemWorkspace.tsx`,
+`frontend/src/components/topology-overflow.css`, and new
+`frontend/e2e/topology_sizing.spec.ts`. Documentation: `README.md`,
+`docs/06_UI_UX.md`, `docs/12_TRACEABILITY.md`, `docs/14_MARIADB.md`, this status.
+Existing uncommitted import/topology work was retained. Requirement evidence:
+R10/R34/R37/R49; this is a narrow follow-up, not another stage completion.
+
+Commands actually run (`PY = backend/.venv/Scripts/python.exe`,
+`NODE = .toolchains/node-v24.22.0-win-x64/node.exe`):
+
+| Command | Actual result |
+|---|---|
+| `PY scripts/frontend.py test` | **39 passed**; API type parity and bundled translation checks pass. |
+| `PY scripts/frontend.py typecheck`; `PY scripts/frontend.py build` | **PASS**; final assets `index-BiOxhKKd.js` / `index-yUBV2-Lf.css`. Existing Vite chunk-size advisory remains. |
+| `PY scripts/frontend.py lint --ignore-pattern .cache/**`; focused spec ESLint/typecheck | **PASS**; generated-cache exclusion follows the established workaround. |
+| `PY scripts/frontend.py e2e --config=e2e/topology_overflow.playwright.config.ts` | **11 passed**; zoom/pan/reveal, row scrolling, flow endpoints/connections and same-context page isolation. |
+| `PY scripts/frontend.py e2e topology_sizing.spec.ts --output=test-results/topology-sizing` | Final **6 passed in 2.2m**, zero failures/skips/flaky cases. Both roles × 1920×1080, 1280×720 and 640×360; real synthetic 89-process models, Fit, toggles, resize, tall-screen cap and duplicated-page isolation. |
+| `PY .cache/deploy_topology_sizing_8445_20261117.py build`, `inspect`, `install`, `verify` | Final **PASS**; tested source/asset hash gates, atomic frontend switch, verified TLS/hostname/readiness/served bytes and unchanged container identities. Initial guarded failures are explained below. |
+| `PY .cache/cleanup_topology_sizing_8445_20261117.py prepare` | **PASS**; protected read-only baseline of original sessions and tables before installed browser activity. |
+| `SI_VERIFY_TOPOLOGY_SIZING_8445=1 NODE .cache/verify_topology_sizing_8445_20261117.mjs` | **4 actual-served cases passed**, both roles × desktop sizes; 14 screenshots, no browser problems/WebSockets. Both roles also pass 1920×2160 cap and topology ↔ history layout-boundary checks. |
+| Cleanup helper `record-logins`, then `cleanup` | **PASS**; removes only the two ledgered smoke sessions, acknowledges all four test workspaces detached, preserves all **34 original sessions** and **43 stable table counts/checksums**. No account-wide logout. |
+| `PY -m py_compile` on deployment/cleanup helpers; `NODE --check` on installed-browser helper; `git -c core.safecrlf=false diff --check` | **PASS**. |
+
+Source browser commands use `INSPECTOR_E2E_URL=https://localhost:8457`,
+`INSPECTOR_E2E_INVENTORY_FIXTURE=.state/import-topology-browser-20261117/public-fixture.json`,
+`INSPECTOR_E2E_ACCOUNTS=.secrets/import-topology-browser-20261117/accounts.json`,
+`INSPECTOR_E2E_REPORT_STAGE=stage-2` and
+`INSPECTOR_E2E_REPORT_NAME=topology-sizing-source` (fixture paths supplied
+absolutely). The final receipt and `source-assets.json` verify the precise
+tested index/JS/CSS hashes; 28 fresh captures record the loaded bundle URLs.
+The source run uses the existing disposable SSH-disabled 8457 API with local
+built-asset routing, without updating that preview's served artifacts.
+
+Earlier source receipts remain separate: attempt 1 has two passes/four failures
+(compact scrollport bug and an incorrect Administrator-vs-Inspector projection
+comparison); attempt 2 has four passes/two failures (the compact assertion
+needed ordinary page scrolling to the selected row). The corrected compact
+case passes separately and in the final six. An interrupted rerun reached the
+fixture's normal workspace ceiling and has no completed JSON report. Verification
+waited for detached leases to expire; no quota was raised. The last final case
+honored the existing login helper's bounded 60-second retry after HTTP 429.
+The initial sandbox attempt could not read the protected generated accounts;
+reviewed local access was used without printing credentials.
+
+The deployment helper's first build guard stopped on basename-vs-relative-path
+receipt keys; it now normalizes those keys and still requires every exact hash.
+The first install verified the new served files but automatically restored the
+old index when an over-sensitive inventory hash differed. Read-only diagnosis
+proved all 38 container lifecycles unchanged: Docker reordered otherwise
+identical mount records in 25 containers. Config/HostConfig and mount contents
+match across repeated reads. Sorting mounts by destination makes the comparison
+stable without omitting any fields. The failed snapshot is retained under
+`.state/topology-sizing-8445-20261117/`; the successful frozen package, canonical
+baseline and rollback files are under
+`.state/topology-sizing-8445-20261117-retry2/`.
+
+Only the existing 8445 web mount's index was atomically replaced; the new
+immutable assets were added and old assets retained. Backend source, serving
+image, schema **0016_optional_connection**, configuration and all 38 container
+identities/start times are unchanged. No service restart, migration, SQL restore
+or monitored-host operation occurred. Installed checks use only the existing
+synthetic stage3-fixture-a: the long tree adds 89 DOM-only test rows and never
+writes those rows to MariaDB. Model/preferences snapshots remain identical.
+Administrator light and Inspector dark actual-served captures, plus source
+desktop/compact captures, were visually inspected.
+
+Public evidence: `verification/stage-2/topology-sizing-source*.json`,
+`verification/topology-sizing-20261117/` and
+`verification/topology-sizing-8445-20261117/` (before-served audit,
+inventory-order diagnosis, installed receipt, browser/bounds/screenshots and
+session-cleanup verification). Private session hashes/baselines remain under
+`.secrets/topology-sizing-8445-20261117/`. Artifact-only rollback:
+`PY .cache/deploy_topology_sizing_8445_20261117.py rollback`.
+
+8445 remains running; existing pages must reload with **Ctrl+F5** to use the new
+bundle. 8449/8444 and the actual-served 8457 frontend/backend are unchanged.
+No dependency download, real discovery JSON edit, remote push or offline archive
+update occurred. No separate backend suite or native/offline requalification
+was run for this frontend-only change; real API/MariaDB browser operations and
+the installed preservation checks cover this scope. The next stage remains
+the separate open Stage 08 native Ubuntu/Rocky and clean-host offline gate.
+
+## 2026-12-06 — PCS-aware local log inventory, first incremental slice
+
+User confirmed local per-node logs, existing cluster constraints, replicated
+process configuration and PCS 0.11.9 Docker resource agents. Implemented
+an external offline converter and a logical selection layer with no database,
+API, wire-contract or source event ID change:
+
+- discover/export_pcs_inventory.py, discover/pcs-placement.example.json,
+  discover/PCS_EXPORT.md: bounded CIB and INI parsing, unapproved manifest
+  draft, approved resource-to-node list, explicit rotation/archive options,
+  bind paths, canonical inventory export; no remote access or execution.
+- frontend/src/pcs-services.ts, components/PcsServices.tsx,
+  components/SystemWorkspace.tsx, styles.css, i18n/topology.pl.ts: cluster
+  tag + resource grouping in selected System, physical node history/live
+  selections, Inspector-safe projection. Explicit buttons; no auto-placement
+  or health discovery.
+- backend/tests/unit/test_pcs_export.py, test_live_sftp.py,
+  frontend/tests/pcs-services.test.mjs, frontend/e2e/pcs-services.*
+  provide synthetic converter/reconciliation, actual loopback failover
+  and selection checks. README, docs/10_ANSIBLE_IMPORT.md,
+  docs/12_TRACEABILITY.md and progress/DECISIONS.md updated.
+
+Verification actually run (Windows, local repository toolchains):
+
+- backend/.venv/Scripts/ruff.exe format on the changed Python files;
+  ruff check on those files: pass.
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_pcs_export.py
+  backend/tests/unit/test_inventory_reconcile.py backend/tests/unit/test_inventory_parser.py
+  backend/tests/unit/test_live_sftp.py -q -rs:
+  **142 passed, 1 skipped**. The pre-existing rename test skips on Windows
+  because the synthetic server has an ordinary pinned file handle.
+  The new real two-loopback-server PCS failover test passed, including
+  a missing log path which appears on the second host and distinct
+  physical event identity, with zero observed remote commands/writes.
+- frontend npm run typecheck, npm test (40 passing incl. generated API type
+  match), npm run build: pass; Vite reports existing large chunk warning.
+- targeted eslint on changed TS/TSX/test files: initially detected unused
+  destructured test variable; corrected, rerun passes. Focused
+  pcs-services.test.mjs rerun: pass.
+- frontend npx playwright test --config e2e/pcs-services.playwright.config.ts:
+  two synthetic component-browser cases pass, including Inspector-safe
+  projection in light theme and administrator projection in dark.
+  Inspected 1280x720 light/dark screenshots from test-results.
+  This is component testing, not a live backend browser qualification.
+- git diff --check: pass (line-ending warnings only).
+
+No production hosts or real credentials contacted; no deployment, schema
+migration, or changes to retained installations. Full MariaDB-backed browser
+cluster import/failover acceptance and real PCS application compatibility
+remain unverified: no disposable PCS cluster, real sanitized CIB sample or
+authorized production access was provided. Next slice: operator review of a
+sanitized manifest and actual exporter output, then disposable app integration
+acceptance and explicit deployment authorization. Automatic scheduler constraint
+evaluation is intentionally not implemented, and shared-storage logs are
+outside this scope. Stage 08 offline qualification remains open.
+
+## 2026-12-06 — PCS template diagnostic follow-up
+
+- User reported the generic template CLI error on their cluster.
+  Updated discover/export_pcs_inventory.py to distinguish missing/unreadable
+  input, invalid UTF-8/XML/manifest JSON and output/destination errors without
+  echoing the CIB. Accept UTF-8 BOM; refuse overwrites as before.
+- Updated discover/PCS_EXPORT.md and backend/tests/unit/test_pcs_export.py.
+- Ran ruff format/check on both Python files (pass), and
+  backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_pcs_export.py -q
+  (**16 passed**). No production access or deployment. Actual cause awaits
+  the new diagnostic from the user's authorized local run.
+
+## 2026-12-06 — PCS manifest diagnostics follow-up
+
+Changed discover/export_pcs_inventory.py to identify the exact invalid
+node and connection field without echoing its contents (the template
+deliberately leaves SSH usernames empty). Updated guide and synthetic
+cases in backend/tests/unit/test_pcs_export.py, including a node without
+a selected resource. Ruff format/check passed; python -m pytest
+backend/tests/unit/test_pcs_export.py -q: 19 passed. No production access.
+
+## 2026-12-06 — PCS placement review and Docker syntax follow-up
+
+User supplied a Docker group resource whose template nodes were null and
+whose run_cmd is a sole absolute .conf path with compact -v/path bind
+syntax. Improved null-placement diagnostic and supported both literal
+syntax variants; retained explicit eligible-node approval and existing
+INI-only logging extraction. Updated discover/export_pcs_inventory.py,
+discover/PCS_EXPORT.md and backend/tests/unit/test_pcs_export.py.
+Ruff format/check passed; targeted pytest: 21 passed. No production access.
+
+## 2026-12-06 — explicit PCS group defaults and export review
+
+User approved treating mc-export as eligible on all cluster members.
+Added optional group_defaults with all-node or explicit node lists,
+per-resource overrides and parser defaults; --only-group isolates the
+requested group. Added explicit verified active_path override under the
+configured log root and aggregate resource diagnostics (no partial output).
+Changed discover/export_pcs_inventory.py, discover/PCS_EXPORT.md and
+backend/tests/unit/test_pcs_export.py. Ruff format/check passed;
+targeted pytest: 25 passed. Actual group log formats remain to be
+verified by the operator. No production access, deployment, schema/API
+changes or inferred scheduler constraints.
+
+## 2026-12-06 — automatic PCS placement (generic default)
+
+Changed discover/export_pcs_inventory.py, discover/PCS_EXPORT.md,
+backend/tests/unit/test_pcs_export.py and progress/DECISIONS.md.
+The generic static resolver applies after explicit resource/group overrides,
+defaults to all members of a symmetric/opt-out cluster, and combines
+simple resource/group hard node bans. Finite and positive INFINITY scores
+are preferences; status changes do not affect selection. Complex rules,
+unknown references, sibling hard constraints, nonstandard wrappers,
+opt-in clusters, temporary/discovery restrictions and related colocation
+or tickets require explicit review. Added optional default_parser_id for
+operator mapping. Existing manifest null fields now request automatic
+placement (previously unresolved); explicit lists and exclusions retain
+their semantics. No API, database, deployment or remote access changes.
+
+Verification: initial focused tests had three expected failures from
+the old null-placement expectation; updated those assertions to the new
+accepted behavior and added targeted tests for all-node defaults,
+standalone/group isolation, resource/group bans, finite scores,
+complex constraints, override precedence, and status independence.
+Ruff format/check on changed Python files passed. Ran
+backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_pcs_export.py
+backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_inventory_reconcile.py -q -rs:
+**166 passed**, including 45 exporter tests. Real PCS compatibility remains
+to be tested from the user's existing CIB on their authorized node.
+
+## 2026-12-06 — PCS best-effort inventory with mandatory review sidecar
+
+User reported 105 blockers from strict placement/parser review. Revised
+discover/export_pcs_inventory.py CLI defaults: unknown/complex placement
+retains all members as candidate historical sources with a warning;
+simple static bans and explicit overrides remain effective. Blank parser
+references become parser-review placeholders. Resource errors no longer
+block successfully resolved sources; partial inventory is accompanied
+by mandatory .review.json with all selected resource statuses, candidate
+nodes, placement provenance, warnings, reasons and summary. --strict
+preserves the earlier rejection behavior. No raw CIB/config output,
+guessed log paths, new runtime privileges, remote access or API changes.
+Updated discover/PCS_EXPORT.md, progress/DECISIONS.md and
+backend/tests/unit/test_pcs_export.py. Ruff format/check passed.
+Ran backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_pcs_export.py
+backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_inventory_reconcile.py -q -rs:
+**170 passed**, including 49 exporter tests. Tested default partial output,
+mandatory sidecar preservation, candidate fallback, placeholder, explicit
+exclusion and strict-mode rejection. Real cluster log mapping awaits
+the user's new export; no production access or deployment.
+
+## 2026-12-06 — real-CIB evidence-based gathering improvements
+
+User requested resolution after reviewing the 105-resource CIB and first
+partial inventory. Actual CIB contained 108 direct -INFINITY bans with
+resource-discovery=never, 32 finite colocation preferences and 11 hard
+colocations. Static resolver now understands the first two and preserves
+independently known direct bans when other constraints remain uncertain.
+Read-only check of supplied CIB after change: 36 resources one node
+without uncertainty, 12 all four without uncertainty, 57 all four with
+colocation warning. Previous report marked 93 uncertain. No CIB copied
+into repository, raw attributes or credentials printed.
+
+Targeted logging declaration parsing no longer requires complete valid
+INI, adds literal Java properties/XML and daemon-specific log directives
+and config argument variants. If no usable declaration is available,
+bounded exact-name stat checks can propose a unique file in explicit
+log mounts without reading logs, directory scan, following links or
+changing permissions. Same-host candidate collisions discarded.
+Actual supplied CIB: 88 of 93 previously unresolved resources have
+mount-matched exact filename candidates to test on the Linux hosts; no
+claim that those files exist. Review includes safe mapped configuration
+paths and mount roots, provenance and warning. Same-CIB fingerprinted
+review files can be reused across authorized node exports with conflict
+checks. Changes in discover/export_pcs_inventory.py, discover/PCS_EXPORT.md
+and backend/tests/unit/test_pcs_export.py. No application schema/API,
+host permissions, remote access or deployment changes.
+
+Verification: Ruff format/check passed; python -m pytest
+backend/tests/unit/test_pcs_export.py backend/tests/unit/test_inventory_parser.py
+backend/tests/unit/test_inventory_reconcile.py -q -rs: 182 passed (61
+exporter tests). Actual CIB placement/candidate counts above computed by
+local script without accessing target hosts. Actual application configs
+and log filesystem metadata are not available locally; operator rerun
+with new exporter required for true coverage.
+
+## 2026-12-06 — v3 real inventory review and remaining file mappings
+
+User returned v3 (94/105 resources, 292 physical sources). Read-only review
+of supplied v3 JSON: canonical parser accepts four hosts, 73 unique
+paths on each; all review/export resource IDs agree. 62 sources resolved
+from configuration and 32 from existing filename evidence (logical
+resource counts). 11 unresolved: four CUPS permissions/name cases,
+GUI and QPID with separate dedicated log mounts and no recognized config
+argument, four Kafka plus PXE without supported file-log binds.
+Actual CIB proves GUI and QPID mount exclusivity among Docker resources.
+
+Added CUPS conventional error_log metadata candidate and a nonrecursive
+256-entry dedicated-mount metadata fallback only for resources lacking
+a recognizable config argument; refuse shared/overlapping mounts,
+multiple files, symlinks/archives/rotations, and same-host collisions.
+No log contents read; inferred provenance remains a review requirement.
+No-bind diagnostic explicit. Same-CIB reuse validates new provenance;
+actual v3 report accepted for 94 resources. Updated
+discover/export_pcs_inventory.py, discover/PCS_EXPORT.md and
+backend/tests/unit/test_pcs_export.py. Ruff format/check passed.
+Ran python -m pytest backend/tests/unit/test_pcs_export.py
+backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_inventory_reconcile.py -q -rs:
+**186 passed** (65 exporter tests). Actual existence of remaining log
+files requires an authorized local rerun on cluster; no production
+access, infrastructure changes, API changes or deployment.
+
+## 2026-12-06 — actual v4 import acceptance check
+
+User returned 99/105 resources (300 physical sources) in v4. Verified
+canonical parser accepts four hosts with 75 distinct paths each, no
+same-host path collisions and all 94 v3 paths unchanged. Five new
+resources: four CUPS and GUI. Remaining QPID has dedicated mount but
+no unique plain log; four Kafka and PXE lack supported file-log binds.
+Actual v4 pure reconciliation initially failed INVALID_PROJECT because
+each connection had 25 distinct derived root directories, versus the
+existing 20-root schema cap. No production data changes.
+
+Added optional explicit inspector_log_roots structured host variable
+in backend/src/inspector/inventory_parser.py and inventory.py; validates
+literal non-root directory list, coverage of every imported log path,
+no unused proposals, existing roots retained and explicit root-limit
+conflict. No automatic widening, no limit relaxation, no approvals or
+API/database schema change. discover/export_pcs_inventory.py now supplies
+the operator-selected log-root proposal for each host with sources.
+Docs updated (docs/10_ANSIBLE_IMPORT.md, discover/PCS_EXPORT.md);
+synthetic root validation/reconciliation tests added to corresponding
+backend unit files.
+
+Actual v4 augmented in memory with explicit /var/log/mc root proposal
+per host, mapped to a synthetic parser solely for reconciliation
+verification: 1 subsystem/4 servers/300 processes, four confined
+root proposals, zero conflicts, repeat import idempotent. Minified
+intermediate JSON initially exceeded line length; reran with pretty
+JSON, pass (existing line bound unchanged).
+Ruff format/check passed; python -m pytest
+backend/tests/unit/test_pcs_export.py backend/tests/unit/test_inventory_parser.py
+backend/tests/unit/test_inventory_reconcile.py backend/tests/unit/test_inventory_limits.py
+backend/tests/unit/test_inventory_workers.py backend/tests/unit/test_server_import.py
+backend/tests/unit/test_project_config.py backend/tests/unit/test_api_boundary.py -q -rs:
+**405 passed**. This is parser/pure-reconcile verification, not MariaDB
+integration/browser or actual application deployment. No production
+access, data transfer, credentials or infrastructure changes. Next:
+review six omitted resources, verify parser formats and perform
+disposable MariaDB/browser acceptance, with explicit deployment approval.
+Targeted backend mypy (inventory.py, inventory_parser.py): no issues found.
+
+## 2026-12-06 — authorized PCS deployment to local 8445
+
+User explicitly requested deployment. Docker Desktop was stopped; first
+default and explicit local-engine inspections failed with missing named
+pipe, then authorized Docker Desktop startup restored local engine.
+Verified retained app loopback binding, previous artifact mounts and
+private cache volume. Started only retained MariaDB and 8445 app.
+Disposable SSH-disabled 8457 preview started solely for synthetic
+acceptance, then stopped again.
+
+Checks actually run:
+- frontend npm test: 40 passed incl. generated API types; npm run build
+  (includes typecheck): pass, existing large chunk warning. Two PCS
+  component browser cases (light/dark) pass.
+- New real MariaDB/API browser case in frontend/e2e/inventory.spec.ts:
+  300 synthetic physical sources, 25 directories per node, explicit
+  root proposal, 99 logical PCS entries, exact 4-source history
+  selection; passed using SSH-disabled 8457 fixture. Screenshot inspected.
+  No target SSH or actual user inventory imported. Frontend typecheck
+  rerun after new test: pass. Prior backend focused suite: 405 passed.
+- .cache/deploy_pcs_8445_20261206.py build/start/preflight/deploy:
+  all passed. Previous/current backend source delta inventory.py and
+  inventory_parser.py only; dependency locks, migrations unchanged.
+  Backed up consistent MariaDB/state/cache, verified archives and
+  protected recovery material, then switched only 8445 read-only
+  artifact mounts and recreated service. No migration.
+- verification/pcs-8445-20261206 installed receipt: all 49 exact
+  expected restart table digests, all stable tables/original sessions,
+  state/cache bytes and ownership, protected configuration and unrelated
+  services preserved, served assets verified; installed PCS root
+  proposal contract passed. Schema remains 0016_optional_connection.
+  Rollback via .cache/deploy_pcs_8445_20261206.py rollback; backup
+  and rollback instructions retained in protected deployment directory.
+
+Prepared ignored local import-ready artifact
+.state/pcs-8445-20261206/cluster-inventory-v4-import.json from user
+supplied v4, adding only four explicit /var/log/mc root proposals;
+parser validates 4 hosts and 300 processes, original paths unchanged.
+No raw CIB copied, no real target contacted or imported automatically.
+Application running at https://localhost:8445; user may refresh,
+create/select test System, map actual parser(s), import prepared JSON,
+review and independently approve connection access. Stage 08 native
+offline qualification remains open.
+
+## 2026-12-06 — 40 log roots per connection (source follow-up)
+
+User requested raising the per-connection log-root limit from 20 to 40.
+Updated both authoritative project interchange schemas and their bundled
+backend copies, inventory_parser.py and inventory.py. The parser and
+reconciliation share the new cap, including retained-root unions; all
+literal-path, coverage, confinement, authorization and trust checks remain.
+The connection editor already uses the backend schema and needs no UI change.
+Updated docs/10_ANSIBLE_IMPORT.md, docs/12_TRACEABILITY.md and
+discover/PCS_EXPORT.md. No database DDL or migration required.
+
+Verification: Ruff check and format --check on the five touched Python
+source/test files passed; targeted mypy --config-file backend/pyproject.toml
+backend/src/inspector/inventory.py backend/src/inspector/inventory_parser.py
+passed. Using backend/.venv/Scripts/python.exe -m pytest, ran
+backend/tests/unit/test_inventory_parser.py, test_inventory_reconcile.py,
+test_project_config.py, test_inventory_limits.py, test_inventory_workers.py,
+test_server_import.py, test_source_access.py and test_api_boundary.py
+with -q -rs: **389 passed**. Added and reran the 27 reconciliation cases
+with explicit direct reimport and existing-root union assertions: all passed.
+Tests accept 25/40 derived roots and 40 explicit roots; reject 41.
+Frontend npm run typecheck and git diff --check passed.
+
+Real MariaDB/browser verification: existing disposable SSH-disabled 8457
+fixture started using .cache/import_topology_browser_20261117.py up
+after escalated approval (sandbox Docker named-pipe access denied).
+Strict fixture ready probe failed because its synthetic TLS certificate expired;
+the existing Playwright test-only ignoreHTTPSErrors setting allowed the
+isolated test to run without changing application security. Ran Playwright
+inventory.spec.ts -g 'PCS 300-source canonical import' with the synthetic
+fixture/account, local built assets and report inventory-forty-log-roots:
+**1 passed**; 4 servers, 300 physical processes, 40 exact distinct roots
+per connection without explicit consolidation, 99 logical PCS entries and
+4-source history selection. Inspected resulting 1280×720 screenshot.
+Stopped the disposable fixture. No real inventory imported, no target SSH,
+no installed 8445/8449/8444 changes. Next: separately authorized deployment
+if requested; Stage 08 native/offline qualification remains open.
+
+## 2026-12-06 — authorized 40-root deployment to local 8445
+
+Following explicit user authorization, built a backend-only candidate using
+.cache/deploy_forty_roots_8445_20261206.py. The guarded build proved the exact
+four-file source delta (inventory.py, inventory_parser.py and the two bundled
+project schemas); dependencies, migrations, OpenAPI and frontend source/assets
+are identical to the prior PCS installation. Only the 8445 backend read-only
+mount changed. Commands using backend/.venv/Scripts/python.exe and the wrapper:
+`build`, `preflight`, `deploy` — all passed. Preflight confirmed no active
+collection, pending inventory uploads or previews. Consistent protected
+database/state/cache backups were verified before switching the backend mount.
+
+Installed receipt verification/forty-roots-8445-20261206/installed.json confirms
+the installed parser and both project schemas accept 40 and reject 41,
+all 49 exact expected restart table digests, all original sessions/stable tables,
+state/cache bytes and ownership, configuration/vault/TLS, served frontend assets
+and other services unchanged. MariaDB revision remains 0016_optional_connection;
+no migration, no data restore and no target SSH. Application left running at
+https://localhost:8445. No real inventory was imported by the deployment.
+Rollback wrapper command `rollback` restores the previous backend mount only;
+protected recovery material is retained separately. Next: operator may restart
+the inventory wizard and upload original v4; Stage 08 qualification unchanged.
+
+## 2026-12-06 — SSH routing repair on local 8445
+
+User reported timeout for mcn-mcn1.m3.opl.dev (192.168.1.137:2111)
+while PuTTY on Windows connected successfully. Read-only `docker network ls`,
+`docker network inspect`, `docker ps -a --filter network=kw-monitor_default`,
+container `/proc/net/route` and Windows `Get-NetRoute -AddressFamily IPv4`
+identified a recurrence of the October overlap: unused `kw-monitor_default`
+(ID aed3b72b96c88803eed3a577e54b635a56a005d090cf0a66914c7e2eef6006f1)
+claimed 192.168.0.0/20, while Windows routed 192.168.1.0/24 through OpenVPN.
+The bridge had zero attached endpoints and no stopped container references.
+
+With explicit tool approval, preserved metadata in
+`verification/ssh-conflicting-kw-network-20261206.json` and removed only that
+exact Docker network. Initial PowerShell attachment count guard failed safely;
+corrected enumeration and confirmed zero attachments before removal. Full
+post-removal IPAM inspection shows no subnet covering 192.168.1.137. Inspector
+8445 stayed running and MariaDB stayed healthy; no restart, deployment,
+application or database changes, credential access, remote command, host-key
+trust write or cache/volume removal.
+
+With separate explicit probe approval, a single credential-free TCP/banner
+check using `docker exec -i system-inspector-local-runtime-stage3-1 python -`
+connected to the specified target in **0.041 seconds** and received an SSH
+banner. Initial shell quoting attempt failed before opening any connection.
+Network reachability restored; authentication and SFTP permissions were not
+exercised. Local HTTPS readiness attempts using curl and Python were blocked
+by Schannel SEC_E_NO_CREDENTIALS and self-signed TLS verification respectively;
+no TLS bypass or change. No source/UI changes; synthetic unit/browser suites
+not rerun. Stage 08 offline qualification remains open. To avoid recurrence,
+configure the other Compose project with a reviewed non-overlapping subnet
+before starting it again; no other project configuration was altered.
+
+## 2026-12-06 — follow-up SFTP negotiation error
+
+After the routing repair, the user reported the Polish `SSH_SFTP_FAILED`
+message for the same host. Source inspection confirms that this message is
+only emitted after pinned SSH authentication succeeds and the SFTP channel
+or protocol initialization fails (`asyncssh.SFTPError`/`ChannelOpenError`).
+It does not establish which target-side condition caused it. The existing
+local synthetic tests for working SFTP and missing SFTP subsystem both passed:
+`backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_ssh_transport.py -k 'direct_password_authentication_only_negotiates_sftp_and_closes or missing_sftp_subsystem_is_reported_and_does_not_execute_command' -q -rs -p no:cacheprovider`
+(2 passed, 29 deselected). PuTTY PSFTP executable is present locally. Next:
+independent SFTP login with the same account/port, and authorized host-side
+subsystem/session policy review if that also fails. No actual SSH login,
+credential access, target modification, source change or deployment performed.

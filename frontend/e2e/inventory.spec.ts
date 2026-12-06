@@ -43,7 +43,7 @@ async function openWizard(page: Page, serverJson = false) { const title = server
 async function source(dialog: Locator, existing?: string) {
   if (existing) { await dialog.getByLabel('Existing inventory source', { exact: true }).selectOption(existing); await dialog.getByRole('button', { name: 'Continue to upload', exact: true }).click(); }
   else { await dialog.getByLabel('New inventory source name', { exact: true }).fill('Browser static inventory'); await dialog.getByRole('button', { name: 'Create inventory source', exact: true }).click(); }
-  await expect(dialog.getByLabel(/^(Inventory file or ZIP|Server JSON file)$/)).toBeVisible(); return await dialog.getByTestId('inventory-source-id').innerText();
+  await expect(dialog.getByLabel(/^(Inventory file or ZIP|Server JSON file)$/)).toBeVisible(); const id = (await dialog.getByTestId('inventory-source-id').textContent())?.trim(); expect(id).toMatch(/^[0-9a-f-]{36}$/); return id!;
 }
 async function upload(page: Page, dialog: Locator, name: string, content?: string) {
   await dialog.getByLabel(/^(Inventory file or ZIP|Server JSON file)$/).setInputFiles(content === undefined ? resolve(root, 'examples/ansible', name) : { name, mimeType: 'text/plain', buffer: Buffer.from(content) });
@@ -53,10 +53,21 @@ async function upload(page: Page, dialog: Locator, name: string, content?: strin
 async function parse(page: Page, dialog: Locator) {
   const pending = page.waitForResponse(response => response.url().endsWith('/inventory/parse')).then(async response => { await response.finished(); return { status: response.status(), body: await response.json() as InventoryParsed }; }); await dialog.getByRole('button', { name: 'Parse selected sources', exact: true }).click(); const result = await pending; expect(result.status).toBe(200); return result.body;
 }
-async function mapGroups(dialog: Locator) { for (const group of ['ingress', 'core', 'delivery']) await dialog.getByLabel(`Subsystem for group ${group}`, { exact: true }).fill(`s-${group}`); }
+async function selectSubsystem(dialog: Locator, label: string, name: string): Promise<string> {
+  const picker = dialog.getByLabel(label, { exact: true });
+  if (await picker.getByRole('option', { name, exact: true }).count()) await picker.selectOption({ label: name });
+  else {
+    await picker.selectOption('__create__');
+    const section = picker.locator('..').locator('..');
+    await section.getByLabel(`New subsystem name for ${label}`, { exact: true }).fill(name);
+    await section.getByRole('button', { name: 'Use new subsystem', exact: true }).click();
+  }
+  return picker.inputValue();
+}
+async function mapGroups(dialog: Locator) { const selected: Record<string, string> = {}; for (const group of ['ingress', 'core', 'delivery']) selected[group] = await selectSubsystem(dialog, `Subsystem for group ${group}`, `s-${group}`); return selected; }
 async function preview(page: Page, dialog: Locator) { const pending = page.waitForResponse(response => response.url().endsWith('/inventory/preview')).then(async response => { await response.finished(); return { status: response.status(), body: await response.json() as InventoryPreview }; }); await dialog.getByRole('button', { name: 'Preview exact changes', exact: true }).click(); const result = await pending; expect(result.status).toBe(200); return result.body; }
 async function commit(page: Page, dialog: Locator) { await dialog.getByRole('checkbox', { name: /^I reviewed these exact changes for / }).check(); const pending = page.waitForResponse(response => response.url().endsWith('/inventory/commit')); await dialog.getByRole('button', { name: 'Commit reviewed inventory', exact: true }).click(); expect((await pending).status()).toBe(200); await expect(dialog).not.toBeVisible(); }
-async function screenshot(page: Page, name: string) { const directory = resolve(root, 'verification/stage-7/screenshots'); mkdirSync(directory, { recursive: true }); await page.screenshot({ path: resolve(directory, `${name}.png`), fullPage: false, animations: 'disabled' }); }
+async function screenshot(page: Page, name: string) { const directory = resolve(process.env.INSPECTOR_E2E_SCREENSHOT_DIR ?? resolve(root, 'verification/stage-7/screenshots')); mkdirSync(directory, { recursive: true }); await page.screenshot({ path: resolve(directory, `${name}.png`), fullPage: false, animations: 'disabled' }); }
 async function matrixScreenshot(page: Page, name: string) {
   for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) { await page.setViewportSize(size); for (const theme of ['light', 'dark'] as const) { await setAppearance(page, theme); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await screenshot(page, `${name}-${theme}-${size.width}x${size.height}`); } }
 }
@@ -101,11 +112,11 @@ for (const [filename, count] of [['inventory.hosts.ini', 0], ['hosts', 0], ['inv
   if (filename.endsWith('.zip')) { await expect(dialog.getByRole('group', { name: 'Choose static source files in read order' })).toContainText('group_vars/all.yaml'); }
   const parsed = await parse(page, dialog); expect(parsed.hosts.map(host => host.alias)).toEqual(['demo-core-01', 'demo-delivery-01', 'demo-ingest-01']); expect(parsed.process_count).toBe(count);
   expect(parsed.hosts.map(host => host.address)).toEqual(['192.0.2.21', '192.0.2.22', '192.0.2.20']);
-  await mapGroups(dialog); if (filename === 'inventory.static.yaml') await matrixScreenshot(page, 'inventory-group-host-parser-mapping'); const proposed = await preview(page, dialog); expect(proposed.can_commit).toBe(true); expect(proposed.records.filter(record => record.kind === 'host' && record.status === 'added')).toHaveLength(3); expect(proposed.records.filter(record => record.kind === 'process')).toHaveLength(count);
+  const selectedGroups = await mapGroups(dialog); if (filename === 'inventory.static.yaml') await matrixScreenshot(page, 'inventory-group-host-parser-mapping'); const proposed = await preview(page, dialog); expect(proposed.can_commit).toBe(true); expect(proposed.records.filter(record => record.kind === 'host' && record.status === 'added')).toHaveLength(3); expect(proposed.records.filter(record => record.kind === 'process')).toHaveLength(count);
   await expect(dialog.getByRole('button', { name: 'Commit reviewed inventory', exact: true })).toBeDisabled();
   if (filename === 'inventory.static.yaml') await matrixScreenshot(page, 'inventory-preview');
   await commit(page, dialog); const first = await readTopology(page, projectId); expect(first.config.servers).toHaveLength(3); expect(first.config.processes).toHaveLength(count); const ids = first.config.servers.map(server => server.id);
-  expect(first.config.servers.map(server => server.subsystem_id).sort()).toEqual(['s-core', 's-delivery', 's-ingress']);
+  expect(first.config.servers.map(server => server.subsystem_id).sort()).toEqual(Object.values(selectedGroups).sort());
   const repeated = await openWizard(page); await source(repeated, sourceId); await upload(page, repeated, filename); await parse(page, repeated); await mapGroups(repeated); const again = await preview(page, repeated); expect(again.can_commit).toBe(true); expect(again.records.every(record => record.status === 'unchanged')).toBe(true); await commit(page, repeated); const after = await readTopology(page, projectId); expect(after.config.servers.map(server => server.id)).toEqual(ids); expect(after.config.processes.map(process => process.id)).toEqual(first.config.processes.map(process => process.id));
 });
 
@@ -113,15 +124,15 @@ test('Wizard omits secrets, blocks conflicting subsystem memberships, preserves 
   test.setTimeout(120000); await login(page, 'administrator'); const projectId = await newSystem(page, baseURL!, 'conflicts'); const dialog = await openWizard(page); const sourceId = await source(dialog);
   const hosts = JSON.stringify({ _meta: { hostvars: { shared: { ansible_host: '192.0.2.30', ansible_user: 'reader', ansible_password: 'synthetic-password-omit', inspector_processes: [{ id: 'managed-process', name: 'Imported process', pcs_resource_name: null, log_source: { active_path: '/var/log/manual/app.log', rotated_patterns: [], archives: [], parser_id: 'parser-iso-utc', encoding: 'utf-8', allow_symlink: false } }] } } }, east: { hosts: ['shared'] }, west: { hosts: ['shared'] } });
   await upload(page, dialog, 'hosts.json', hosts); const parsed = await parse(page, dialog); expect(parsed.process_count).toBe(1); expect(parsed.omitted_variables.some(item => item.name === 'ansible_password')).toBe(true); expect(JSON.stringify(parsed)).not.toContain('synthetic-password-omit'); await expect(dialog).not.toContainText('synthetic-password-omit');
-  await dialog.getByLabel('Subsystem for group east', { exact: true }).fill('east-subsystem'); await dialog.getByLabel('Subsystem for group west', { exact: true }).fill('west-subsystem'); const conflict = await preview(page, dialog); expect(conflict.can_commit).toBe(false); await expect(dialog.getByRole('button', { name: 'Commit reviewed inventory', exact: true })).toBeDisabled(); await matrixScreenshot(page, 'inventory-conflicting-memberships');
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click(); await dialog.getByLabel('Subsystem for host shared', { exact: true }).fill('east-subsystem'); expect((await preview(page, dialog)).can_commit).toBe(true); await commit(page, dialog);
+  await selectSubsystem(dialog, 'Subsystem for group east', 'east-subsystem'); await selectSubsystem(dialog, 'Subsystem for group west', 'west-subsystem'); const conflict = await preview(page, dialog); expect(conflict.can_commit).toBe(false); await expect(dialog.getByRole('button', { name: 'Commit reviewed inventory', exact: true })).toBeDisabled(); await matrixScreenshot(page, 'inventory-conflicting-memberships');
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click(); await selectSubsystem(dialog, 'Subsystem for host shared', 'east-subsystem'); expect((await preview(page, dialog)).can_commit).toBe(true); await commit(page, dialog);
   const current = await readTopology(page, projectId); current.config.servers[0].description = 'Manual documentation survives inventory reimport.'; current.config.processes.push({ id: 'manual-process', server_id: current.config.servers[0].id, name: 'Manual process', description: 'Manual process survives', tags: [], pcs_resource_name: null, log_source: { active_path: '/var/log/manual/manual.log', rotated_patterns: [], archives: [], parser_id: 'parser-iso-utc', encoding: 'utf-8', allow_symlink: false } });
   const headers = await mutationHeaders(page, baseURL!); const manual = await page.request.put(`/api/v1/projects/${projectId}/topology`, { headers, data: { expected_revision: current.revision, config: current.config } }); expect(manual.status(), JSON.stringify(await manual.json())).toBe(200);
-  await page.reload(); await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/); const repeated = await openWizard(page); await source(repeated, sourceId); await upload(page, repeated, 'renamed.json', hosts); await parse(page, repeated); await repeated.getByLabel('Subsystem for host shared', { exact: true }).fill('east-subsystem'); const stored = await preview(page, repeated); expect(stored.can_commit).toBe(true); expect(stored.records.every(record => record.status === 'unchanged')).toBe(true);
+  await page.reload(); await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/); const repeated = await openWizard(page); await source(repeated, sourceId); await upload(page, repeated, 'renamed.json', hosts); await parse(page, repeated); await selectSubsystem(repeated, 'Subsystem for host shared', 'east-subsystem'); const stored = await preview(page, repeated); expect(stored.can_commit).toBe(true); expect(stored.records.every(record => record.status === 'unchanged')).toBe(true);
   const beforeStale = await readTopology(page, projectId); expect((await page.request.patch(`/api/v1/projects/${projectId}/metadata`, { headers, data: { name: beforeStale.config.project.name, description: 'Synthetic revision bump', expected_revision: beforeStale.revision } })).status()).toBe(200);
   await repeated.getByRole('checkbox', { name: /^I reviewed these exact changes for / }).check(); const stale = page.waitForResponse(response => response.url().endsWith('/inventory/commit')); await repeated.getByRole('button', { name: 'Commit reviewed inventory', exact: true }).click(); expect((await stale).status()).toBe(409); await expect(repeated.getByRole('alert')).toBeVisible();
   const after = await readTopology(page, projectId); expect(after.config.servers[0].description).toBe(current.config.servers[0].description); expect(after.config.processes.find(process => process.id === 'manual-process')?.description).toBe('Manual process survives'); await repeated.getByRole('button', { name: 'Cancel inventory import', exact: true }).click();
-  await page.reload(); await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/); const fresh = await openWizard(page); await source(fresh, sourceId); await upload(page, fresh, 'renamed-again.json', hosts); await parse(page, fresh); await fresh.getByLabel('Subsystem for host shared', { exact: true }).fill('east-subsystem'); expect((await preview(page, fresh)).can_commit).toBe(true); await commit(page, fresh); const preserved = await readTopology(page, projectId); expect(preserved.config.servers[0].description).toBe(current.config.servers[0].description); expect(preserved.config.processes.find(process => process.id === 'manual-process')?.description).toBe('Manual process survives');
+  await page.reload(); await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/); const fresh = await openWizard(page); await source(fresh, sourceId); await upload(page, fresh, 'renamed-again.json', hosts); await parse(page, fresh); await selectSubsystem(fresh, 'Subsystem for host shared', 'east-subsystem'); expect((await preview(page, fresh)).can_commit).toBe(true); await commit(page, fresh); const preserved = await readTopology(page, projectId); expect(preserved.config.servers[0].description).toBe(current.config.servers[0].description); expect(preserved.config.processes.find(process => process.id === 'manual-process')?.description).toBe('Manual process survives');
 });
 
 test('Static unsupported YAML is rejected without rendering uploaded contents or executing plugins', async ({ page, baseURL }) => {
@@ -138,12 +149,12 @@ test('ZIP source selection preserves explicit read order and names ignored execu
   await expect(dialog.getByRole('button', { name: 'Parse selected sources', exact: true })).toBeDisabled();
   await manifest.getByRole('checkbox', { name: /^first.ini / }).check(); await manifest.getByRole('checkbox', { name: /^second.ini / }).check();
   await dialog.getByRole('button', { name: 'Read second.ini earlier', exact: true }).click(); const result = await parse(page, dialog); expect(result.provenance.source_files).toEqual(['second.ini', 'first.ini']); expect(result.provenance.ignored_files).toEqual(['roles/ignored.py']);
-  await dialog.getByLabel('Subsystem for group app', { exact: true }).fill('subsystem-app'); expect((await preview(page, dialog)).can_commit).toBe(true); await commit(page, dialog); expect((await readTopology(page, projectId)).config.servers.map(server => server.name).sort()).toEqual(['first-host', 'second-host']);
+  await selectSubsystem(dialog, 'Subsystem for group app', 'subsystem-app'); expect((await preview(page, dialog)).can_commit).toBe(true); await commit(page, dialog); expect((await readTopology(page, projectId)).config.servers.map(server => server.name).sort()).toEqual(['first-host', 'second-host']);
 });
 
 test('Creating a new inventory source after Back clears the old upload and commits only fresh source data', async ({ page, baseURL }) => {
   await login(page, 'administrator'); const projectId = await newSystem(page, baseURL!, 'replacement source'); const dialog = await openWizard(page); const sourceA = await source(dialog);
-  await upload(page, dialog, 'hosts', '[app]\nfirst-source-host ansible_host=192.0.2.91 ansible_user=reader\n'); await parse(page, dialog); await dialog.getByLabel('Subsystem for group app', { exact: true }).fill('first-subsystem'); const previous = await preview(page, dialog); expect(previous.can_commit).toBe(true);
+  await upload(page, dialog, 'hosts', '[app]\nfirst-source-host ansible_host=192.0.2.91 ansible_user=reader\n'); await parse(page, dialog); await selectSubsystem(dialog, 'Subsystem for group app', 'first-subsystem'); const previous = await preview(page, dialog); expect(previous.can_commit).toBe(true);
   await dialog.getByRole('button', { name: 'Back', exact: true }).click(); await dialog.getByRole('button', { name: 'Back', exact: true }).click(); await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(dialog.getByLabel('Existing inventory source', { exact: true })).toHaveValue(sourceA);
   await dialog.getByLabel('New inventory source name', { exact: true }).fill('Replacement static inventory'); await dialog.getByRole('button', { name: 'Create inventory source', exact: true }).click();
@@ -153,15 +164,15 @@ test('Creating a new inventory source after Back clears the old upload and commi
   await upload(page, dialog, 'hosts', '[app]\nsecond-source-host ansible_host=192.0.2.92 ansible_user=reader\n');
   const headers = await mutationHeaders(page, baseURL!); expect((await page.request.post(`/api/v1/projects/${projectId}/inventory/commit`, { headers, data: { preview_id: previous.preview_id, expected_revision: previous.expected_revision } })).status()).toBe(404);
   const parsed = await parse(page, dialog); expect(parsed.inventory_source_id).toBe(sourceB); expect(parsed.hosts.map(host => host.alias)).toEqual(['second-source-host']);
-  await dialog.getByLabel('Subsystem for group app', { exact: true }).fill('second-subsystem'); const proposed = await preview(page, dialog); expect(proposed.inventory_source_id).toBe(sourceB); expect(proposed.can_commit).toBe(true); await commit(page, dialog);
-  const saved = await readTopology(page, projectId); expect(saved.config.servers.map(server => [server.name, server.subsystem_id])).toEqual([['second-source-host', 'second-subsystem']]); expect(saved.config.processes).toHaveLength(0);
+  const secondSubsystemId = await selectSubsystem(dialog, 'Subsystem for group app', 'second-subsystem'); const proposed = await preview(page, dialog); expect(proposed.inventory_source_id).toBe(sourceB); expect(proposed.can_commit).toBe(true); await commit(page, dialog);
+  const saved = await readTopology(page, projectId); expect(saved.config.servers.map(server => [server.name, server.subsystem_id])).toEqual([['second-source-host', secondSubsystemId]]); expect(saved.config.processes).toHaveLength(0);
 });
 
 for (const stage of ['parse', 'preview'] as const) test(`Cancelling a pending inventory ${stage} discards staging and ignores its late real response`, async ({ page, baseURL }) => {
   test.setTimeout(120000);
   const projectId = await (async () => { await login(page, 'administrator'); return newSystem(page, baseURL!, `cancel ${stage}`); })();
   const dialog = await openWizard(page); const sourceId = await source(dialog); await upload(page, dialog, 'hosts', '[app]\ncancelled-host ansible_host=192.0.2.93 ansible_user=reader\n');
-  if (stage === 'preview') { await parse(page, dialog); await dialog.getByLabel('Subsystem for group app', { exact: true }).fill('cancelled-subsystem'); }
+  if (stage === 'preview') { await parse(page, dialog); await selectSubsystem(dialog, 'Subsystem for group app', 'cancelled-subsystem'); }
   let release!: () => void; let started = false; let browserAborted = false;
   const held = new Promise<void>(resolve => { release = resolve; });
   let observed!: (value: { request: { inventory_source_id: string; upload_id: string; expected_revision: number; format: string; source_files: string[] }; previewId?: string }) => void;
@@ -200,14 +211,14 @@ for (const stage of ['parse', 'preview'] as const) test(`Cancelling a pending in
     const fresh = await openWizard(page); await expect(fresh.getByLabel('Existing inventory source', { exact: true })).toHaveValue(''); await source(fresh, sourceId);
     await expect(fresh.getByRole('group', { name: 'Choose static source files in read order' })).toHaveCount(0);
     await upload(page, fresh, 'hosts', '[app]\nfresh-host ansible_host=192.0.2.94 ansible_user=reader\n'); const result = await parse(page, fresh); expect(result.hosts.map(host => host.alias)).toEqual(['fresh-host']);
-    await fresh.getByLabel('Subsystem for group app', { exact: true }).fill('fresh-subsystem'); expect((await preview(page, fresh)).can_commit).toBe(true); await commit(page, fresh);
+    await selectSubsystem(fresh, 'Subsystem for group app', 'fresh-subsystem'); expect((await preview(page, fresh)).can_commit).toBe(true); await commit(page, fresh);
     expect((await readTopology(page, projectId)).config.servers.map(server => server.name)).toEqual(['fresh-host']);
   } finally { release(); if (started) await completed; await page.unroute(routePattern); }
 });
 
 test('Same-account pages keep separate project previews and reject cross-project commit', async ({ page, context, baseURL }) => {
-  test.setTimeout(120000); await login(page, 'administrator'); const projectA = await newSystem(page, baseURL!, 'window A'); const dialogA = await openWizard(page); await source(dialogA); await upload(page, dialogA, 'hosts', '[app]\nsame-alias ansible_host=192.0.2.60\n'); await parse(page, dialogA); await dialogA.getByLabel('Subsystem for group app', { exact: true }).fill('subsystem-app'); const previewA = await preview(page, dialogA);
-  const second = await context.newPage(); try { await second.goto('/'); const projectB = await newSystem(second, baseURL!, 'window B'); const dialogB = await openWizard(second); await source(dialogB); await upload(second, dialogB, 'hosts', '[app]\nsame-alias ansible_host=192.0.2.60\n'); await parse(second, dialogB); await dialogB.getByLabel('Subsystem for group app', { exact: true }).fill('subsystem-app'); const previewB = await preview(second, dialogB);
+  test.setTimeout(120000); await login(page, 'administrator'); const projectA = await newSystem(page, baseURL!, 'window A'); const dialogA = await openWizard(page); await source(dialogA); await upload(page, dialogA, 'hosts', '[app]\nsame-alias ansible_host=192.0.2.60\n'); await parse(page, dialogA); await selectSubsystem(dialogA, 'Subsystem for group app', 'subsystem-app'); const previewA = await preview(page, dialogA);
+  const second = await context.newPage(); try { await second.goto('/'); const projectB = await newSystem(second, baseURL!, 'window B'); const dialogB = await openWizard(second); await source(dialogB); await upload(second, dialogB, 'hosts', '[app]\nsame-alias ansible_host=192.0.2.60\n'); await parse(second, dialogB); await selectSubsystem(dialogB, 'Subsystem for group app', 'subsystem-app'); const previewB = await preview(second, dialogB);
     expect(previewA.project_id).toBe(projectA); expect(previewB.project_id).toBe(projectB); expect(previewA.preview_id).not.toBe(previewB.preview_id); expect(await second.title()).not.toBe(await page.title());
     const headers = await mutationHeaders(page, baseURL!); expect((await page.request.post(`/api/v1/projects/${projectB}/inventory/commit`, { headers, data: { preview_id: previewA.preview_id, expected_revision: previewA.expected_revision } })).status()).toBe(404);
     await setAppearance(page, 'dark'); await screenshot(page, 'inventory-two-system-window-a-dark'); await screenshot(second, 'inventory-two-system-window-b-dark'); await setAppearance(page, 'light'); await screenshot(page, 'inventory-two-system-window-a-light'); await screenshot(second, 'inventory-two-system-window-b-light');
@@ -220,4 +231,48 @@ test('Inspector cannot open inventory tools or forge any inventory endpoint', as
   const base = `/api/v1/projects/${projectId}/inventory`; const headers = await mutationHeaders(page, baseURL!); expect((await page.request.get(`${base}/sources`)).status()).toBe(403);
   for (const [path, data] of [['sources', { name: 'Forbidden' }], ['parse', { inventory_source_id: 'missing', upload_id: 'missing', expected_revision: 1, format: 'ini', source_files: ['hosts'] }], ['preview', { project_id: projectId, inventory_source_id: 'missing', upload_id: 'missing', expected_revision: 1, format: 'ini', source_files: ['hosts'], mapping: { group_to_subsystem: {}, host_to_subsystem: {}, tag_only_groups: [], credential_mapping: {}, jump_mapping: {}, parser_mapping: {}, preserve_existing_documentation: true, preserve_existing_layout: true, delete_missing_hosts: false } }], ['commit', { preview_id: 'missing', expected_revision: 1 }], ['uploads/missing/cancel', {}], ['previews/missing/cancel', {}]] as const) expect((await page.request.post(`${base}/${path}`, { headers, data })).status()).toBe(403);
   expect((await page.request.post(`${base}/uploads?inventory_source_id=missing&expected_revision=1`, { headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Inventory-Filename': 'hosts' }, data: Buffer.from('[app]\nhost\n') })).status()).toBe(403);
+});
+
+test('PCS 300-source canonical import and logical history selection', async ({ page, baseURL }) => {
+  test.setTimeout(120000);
+  const checkedFixture = JSON.parse(readFileSync(process.env.INSPECTOR_E2E_INVENTORY_FIXTURE!, 'utf8')) as { synthetic: boolean; ssh_enabled: boolean; origin: string };
+  if (!checkedFixture.synthetic || checkedFixture.ssh_enabled !== false || checkedFixture.origin !== 'https://localhost:8457' || baseURL !== checkedFixture.origin) throw new Error('SSH-disabled disposable PCS fixture required.');
+  await login(page, 'administrator');
+  const id = await newSystem(page, baseURL, 'PCS synthetic');
+  const hostvars = Object.fromEntries(Array.from({ length: 4 }, (_, node) => {
+    const alias = 'pcs-node-' + (node + 1);
+    const services = [...Array.from({ length: 67 }, (_, n) => 'mobile-' + String(n).padStart(2, '0')), ...Array.from({ length: 8 }, (_, n) => 'fixed-' + (node + 1) + '-' + n)];
+    return [alias, { ansible_host: '192.0.2.' + (20 + node), ansible_user: 'reader', inspector_processes: services.map((name, index) => ({
+      id: name, name: alias + ': ' + name, pcs_resource_name: name,
+      log_source: { active_path: '/var/log/pcs-demo/group-' + (index % 40) + '/' + name + '.log', rotated_patterns: [], archives: [], parser_id: 'parser-review', encoding: 'utf-8', allow_symlink: false },
+    })) }];
+  }));
+  const document = JSON.stringify({ _meta: { hostvars }, 'pcs-cluster-synthetic': { hosts: Object.keys(hostvars) }, all: { children: ['pcs-cluster-synthetic'] } }, null, 2);
+  const dialog = await openWizard(page);
+  await source(dialog);
+  await upload(page, dialog, 'pcs-synthetic.json', document);
+  const parsed = await parse(page, dialog);
+  expect(parsed.process_count).toBe(300);
+  await selectSubsystem(dialog, 'Subsystem for group pcs-cluster-synthetic', 'Synthetic PCS cluster');
+  await dialog.getByRole('combobox', { name: /Map parser for/ }).selectOption('parser-iso-utc');
+  const proposed = await preview(page, dialog);
+  expect(proposed.can_commit).toBe(true);
+  expect(proposed.process_count).toBe(300);
+  await commit(page, dialog);
+  const model = (await readTopology(page, id)).config;
+  expect(model.servers).toHaveLength(4);
+  expect(model.processes).toHaveLength(300);
+  expect(model.connections).toHaveLength(4);
+  const expectedRoots = Array.from({ length: 40 }, (_, index) => '/var/log/pcs-demo/group-' + index).sort();
+  for (const connection of model.connections ?? []) expect([...connection.allowed_log_roots].sort()).toEqual(expectedRoots);
+  await expect(page.locator('.pcs-services summary')).toHaveText('PCS logical services (99)');
+  await page.locator('.pcs-services summary').click();
+  await expect(page.locator('.pcs-services li')).toHaveCount(99);
+  const mobile = page.locator('.pcs-services li').filter({ has: page.getByText('mobile-00', { exact: true }) });
+  await expect(mobile).toContainText('pcs-node-1, pcs-node-2, pcs-node-3, pcs-node-4');
+  await screenshot(page, 'pcs-logical-services-300');
+  await mobile.getByRole('button', { name: 'Inspect service on all configured nodes' }).click();
+  await expect(page.locator('.history-processes input:checked')).toHaveCount(4);
+  const ids = await page.locator('.history-processes input:checked').evaluateAll(elements => elements.map(element => element.getAttribute('data-process-id')));
+  expect(new Set(ids)).toEqual(new Set(model.processes.filter(process => process.pcs_resource_name === 'mobile-00').map(process => process.id)));
 });

@@ -173,7 +173,7 @@ export default function App() {
   const administrator = session.role === 'administrator';
   const retryAppearance = failedMode.current ? () => { if (failedMode.current) void saveAppearance(failedMode.current, true); } : undefined;
   const retryLanguage = failedLanguage.current ? () => { if (failedLanguage.current) void saveLanguage(failedLanguage.current, true); } : undefined;
-  return <I18nProvider language={language}><div className="application">
+  return <I18nProvider language={language}><div className={`application ${projectId && section === 'topology' ? 'topology-application' : ''}`}>
     <header className="topbar">
       <a title={t("Return to the system catalogue.")} className="brand-line" href="/" onClick={(event) => { if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate('/'); } }}><span className="brand-symbol"><Icon /></span><strong>{bootstrap.branding}</strong></a>
       <nav aria-label={t("Application")}>

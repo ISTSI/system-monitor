@@ -1,0 +1,32 @@
+{
+  "cluster_id": "demo",
+  "nodes": {
+    "node-a": {
+      "id": "demo-node-a",
+      "address": "192.0.2.20",
+      "user": "logreader",
+      "subsystem": "demo-cluster"
+    },
+    "node-b": {
+      "id": "demo-node-b",
+      "address": "192.0.2.21",
+      "user": "logreader",
+      "subsystem": "demo-cluster"
+    },
+    "node-c": {
+      "id": "demo-node-c",
+      "address": "192.0.2.22",
+      "user": "logreader",
+      "subsystem": "demo-cluster"
+    }
+  },
+  "resources": {
+    "receiver-vmail-node-a": {
+      "nodes": ["node-a", "node-b"],
+      "parser_id": "parser-iso-utc"
+    },
+    "unrelated-docker-resource": {
+      "nodes": []
+    }
+  }
+}

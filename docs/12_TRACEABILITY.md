@@ -1,5 +1,86 @@
 # 12 — Requirement-to-acceptance traceability
 
+The **17 November 2026 topology sizing correction** supports
+R10/R34/R37/R49. Explicit page/panel layout classes constrain the desktop
+workspace, the graph has a direct 650px maximum, and the explorer scrolls
+independently. Narrow windows use ordinary page scrolling so Fit and selected
+processes remain reachable. `frontend/e2e/topology_sizing.spec.ts` passes six
+real FastAPI/MariaDB cases with 89 synthetic processes, both roles, desktop
+and effective 200% zoom, tall windows, panel toggles and same-context duplicated
+pages. Eleven graph regressions and four actual-served 8445 cases pass;
+configuration/preferences stay unchanged. Evidence is under
+`verification/topology-sizing-20261117/`,
+`verification/topology-sizing-8445-20261117/` and [status](../progress/STATUS.md).
+This frontend-only deployment does not close the Stage 08 qualification gate.
+
+The **17 November 2026 authorized 8445 deployment** installs the current import,
+topology, viewport and Delete-key changes with unchanged schema/dependencies.
+The stopped-service SQL/state/cache backup and exact expected startup hashes
+cover all **49 tables**. Four actual-served browser cases check both roles and
+desktop sizes, page independence, zoom preservation, Delete preview/Cancel,
+Inspector protection and unchanged model/preferences. An independent audit
+verifies the installed backend contract, runtime restrictions and served
+assets. Evidence and scoped smoke-metadata cleanup are recorded under
+`verification/topology-8445-20261117/` and [status](../progress/STATUS.md).
+The final audit preserves all 43 stable tables, 33 original login sessions and
+all original workspace identities/ownership; three documented lease expiries
+are checked against the canonical 383-row backup before in-memory comparison.
+Only the four test sessions are removed; configuration and retained logs remain
+unchanged.
+This does not close the separate Stage 08 native/offline qualification gate.
+
+The **17 November 2026 process Delete shortcut** supports R05/R08/R10/R37/R39/R49.
+An Administrator presses Delete with one process selected and focus in the
+diagram to open the existing backend deletion impact preview. Confirmation,
+revision checks, flow/view cleanup and Undo use the established deletion path.
+Text editing, multiple/cleared selections and Inspector navigation do not
+trigger the shortcut. `frontend/e2e/topology_delete.spec.ts` exercises ordinary
+nodes and overflow rows against fresh synthetic Systems, including Cancel,
+confirmed deletion, Undo, keyboard guards and same-context page isolation.
+Three source browser cases and two actual-served cases pass on the **8457**
+preview. Executed results, initial failures and preview installation evidence
+are recorded in [status](../progress/STATUS.md),
+`verification/stage-2/topology-delete-key-{source,served}.json` and
+`verification/topology-delete-key-20261117/`.
+
+The **17 November 2026 topology selection correction** supports
+R08–R10/R34/R37/R49. Service selection and additive selection preserve the
+page's exact graph viewport after manual zoom/pan, including after an explicit
+reveal. Automatic diagram fitting stops after the current view is measured;
+explorer/search reveals and explicit Fit controls remain available.
+`frontend/e2e/topology_overflow.spec.ts` adds eight editable/read-only,
+compact/overflow and desktop-size combinations plus a two-page same-context
+isolation check using the real React Flow component and synthetic data.
+Execution results and visual evidence are recorded in
+[status](../progress/STATUS.md) and
+`verification/topology-selection-viewport/`. The correction is now served by
+the synthetic **8457** preview, with four actual-served browser cases covering
+both roles/sizes and independent same-context workspaces. Asset hashes,
+receipts and screenshots are under
+`verification/topology-selection-viewport-8457/`. The authorized 8445 deployment
+above includes this fix. The 8449/8444 installations and Stage 08 qualification
+gate are unchanged.
+
+The **17 November 2026 import/topology source follow-up** extends
+R03/R05–R11/R34/R37/R39/R47–R49/R51–R54. Named import choices and a staged named
+subsystem preserve immutable IDs and atomic preview/commit. The returned
+topology immediately populates the selected named diagram through a derived
+layout, without modifying stored positions. Five-row server panes preserve
+process selection, search/reveal, flow identities and logical saved geometry.
+Page-local scrolling and the URL-scoped **Show unplaced elements** choice are
+tested in different-system and same-system pages within one browser context.
+`frontend/tests/{inventory-display,topology-view,topology-overflow}.test.mjs`
+add 19 cases; `frontend/e2e/topology_overflow.spec.ts` exercises actual React Flow
+scrolling/connections, and `frontend/e2e/import_topology_followup.spec.ts`
+exercises 79-process imports at 1920×1080 and 1280×720, both roles and themes,
+and atomic named-subsystem creation against real FastAPI/MariaDB. All five
+existing inventory formats pass their browser reimport checks. The focused
+backend suite has **194 passes**, full frontend units **39**, real MariaDB/API
+**21**, application browser **8**, flow browser **2** and Help browser **4**.
+Evidence: [public fixture receipt](../verification/import-topology-followup-20261117/verification.json)
+and [execution details](../progress/STATUS.md). This follow-up is now installed
+on **8445**, as recorded above, and does not close Stage 08 qualification.
+
 The **16 November 2026 authorized 8445 importer deployment** closes the earlier
 Docker-blocked verification for this extension: **21 real MariaDB integration
 tests**, **2 real inventory browser cases**, and installed Administrator/Inspector
@@ -937,3 +1018,37 @@ DML-only. Installed browser results, preserved failed helper attempts and their
 scope are recorded in
 [STATUS.md](../progress/STATUS.md). Stage 08 has not started; this local upgrade
 does not qualify the offline release or native Ubuntu/Rocky installation.
+
+## PCS local-node support (incremental, 2026-12-06)
+
+- R09/R11/R14/R15: external offline converter, existing admin-only scoped
+  canonical inventory, literal resource/log configuration and approved
+  per-node physical log sources. Covered by test_pcs_export.py (including
+  parse/reconcile, explicit node eligibility, fail-closed model and stable
+  reimport on status change).
+- R18/R20/R21/R26/R35/R47-R50: logical-service selection groups only
+  explicitly cluster-tagged physical sources within the selected System.
+  pcs-services.test.mjs and pcs-services.spec.ts assert exact selection and
+  cluster isolation; test_live_sftp.py verifies migration to a previously
+  absent file on a second real loopback SFTP server without reconnection
+  by the operator or remote writes/commands. Existing endpoint and workspace
+  controls remain unchanged. Full real MariaDB/browser cluster import and
+  production compatibility qualification remain outstanding.
+
+## PCS large inventory root proposals (2026-12-06)
+
+R11, R19 and R35: explicit inventory log-root proposals support many
+sibling log directories without relaxing the 20-root limit or granting
+runtime approvals. test_inventory_parser.py and test_inventory_reconcile.py
+check bounded literal lists, full coverage, unused-root rejection,
+large inventory reconciliation and stable reimport. Actual supplied v4
+pure preview verified 300 processes after supplying four explicit confined
+root proposals; no real database or browser acceptance yet.
+
+## Connection log-root capacity (2026-12-06 follow-up)
+
+R11, R19 and R35: the per-connection proposal limit is now 40 in the
+interchange schemas, inventory parser and reconciliation, including the union
+with existing roots. Tests cover 25/40 derived roots, 41 rejected, 40 explicit
+roots, path validation, coverage, and idempotent reimport. Root confinement,
+approval and host-key trust requirements remain unchanged.

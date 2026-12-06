@@ -178,3 +178,68 @@ Version 3 fixed requirements: multiple named systems per deployment; same-accoun
   the existing project log-source contract and same-System parser mapping.
   No imported command, credential, approval or automatic remote discovery is
   introduced.
+
+## 17 November 2026 — Readable imports and compact server diagrams
+
+- Keep stable IDs as request/relationship values and show names in ordinary
+  mapping, review and topology controls. Resolve saved credential choices from
+  their configured connection names; keep raw IDs in optional technical details.
+  Stage new subsystem names in the existing atomic inventory preview/commit
+  rather than saving shared configuration before import approval.
+- Apply the topology returned by successful commit directly. Display entities
+  absent from every saved view in a derived layout of the selected view, preserving
+  saved positions and other named views. Materialize additions only on an
+  explicit diagram edit. A page-local, URL-scoped **Show unplaced elements**
+  toggle allows intentional omission without changing shared model state.
+- For servers with more than five view-member processes, render process rows
+  inside the server's bounded scroll pane. Project React Flow edge handles onto
+  the server while retaining the underlying process/flow IDs. Offscreen endpoints
+  use visible boundary proxies; selection/reveal scrolls to the actual row.
+  Scrolling and compact render dimensions do not overwrite logical geometry.
+- Bound the topology workspace and explorer to the browser viewport. Long trees
+  scroll independently, so importing many processes cannot expand the canvas
+  below the visible page. These display changes apply to topology only.
+
+## 2026-12-06 — PCS local log sources, incremental support
+
+- Decision: preserve existing one-server/one-log-source physical process
+  identities and project schema; represent a logical PCS service in the UI
+  using (project ID, explicit cluster server tag, exact PCS resource name).
+  Different hosts maintain distinct byte/event provenance. No CIB/Docker
+  access in the web application and no new permissions/schema.
+- Operator-side converter uses an explicit reviewed node manifest (not a
+  Pacemaker scheduler implementation), reads one local CIB snapshot and
+  replicated INI logging configuration via literal bind-mount mapping,
+  and exports canonical inventory JSON. Runtime status is ignored.
+- Existing canonical import keeps the cluster tag and reconciles stable
+  physical identities; no removal by omission. New logical service
+  selection uses existing history/live controls and backend budgets.
+- This is an incremental scope, not the Stage 08 qualification or a
+  claim of a fully automatic PCS-aware deployment.
+
+## 2026-12-06 — generic static PCS placement default
+
+User requested generic automatic placement instead of requiring a rule
+per group. The exporter now resolves null nodes after explicit resource
+and group overrides: all members in an ordinary symmetric/opt-out CIB,
+minus direct resource/group -INFINITY node bans. Finite and positive
+INFINITY preferences do not narrow historical source selection. Complex,
+conditional, unknown, opt-in, colocation, discovery and other ambiguous
+constraints require explicit review. Runtime state is ignored. Added a
+top-level default_parser_id for blank parser references; no application
+schema/API or privileged access changes. Guide updated, including the
+official RHEL reference and limitations.
+
+## 2026-12-06 — practical PCS log inventory instead of strict scheduler inference
+
+User reported 105 review blockers and rejected the all-or-nothing
+workflow. The CLI now defaults to a candidate inventory: all members for
+ambiguous placement with explicit warning, exact static candidates for
+simple cases, and existing resource/group overrides. Blank parser
+references produce parser-review, not a guessed timestamp format.
+Resource-level failures are reported without blocking other valid
+sources; unresolved resources with no verified path are never invented.
+The mandatory sidecar records partial status, candidates, reasons and
+per-resource provenance. --strict opts into the former all-or-nothing
+mode. Global invalid input and bounds still fail; no privilege or
+database/API change.

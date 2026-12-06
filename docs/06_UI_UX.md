@@ -79,7 +79,34 @@ Left resizable pane: searchable subsystem/server/process tree and investigation 
 
 Support desktop sizes from 1280×720 through 1920×1080 and larger. At the smallest size, collapse side panels instead of shrinking all log columns beyond usability. At 200% zoom, primary actions and selected log text remain reachable. Native OS windows are not required.
 
+The desktop topology page fits the browser viewport. Long explorer trees scroll
+inside the explorer instead of stretching the diagram; the diagram panel is
+capped at 650 CSS pixels and Fit uses its measured canvas. Toggling panels or
+resizing a window keeps the page bounded. At narrow widths, including 200%
+browser zoom, use ordinary page scrolling with a bounded diagram and tree so
+controls and selected processes remain reachable. Layout changes belong to the
+current page and do not resize another window's panels.
+
 ## Topology editing
+
+Import selectors and normal summaries use human-readable subsystem, connection,
+credential-profile and parser names. Stable technical IDs remain underlying API
+values and optional diagnostics rather than primary labels. Named new subsystems
+are staged in the import preview and created only on commit.
+
+Servers with more than five processes show five rows in a native internal scroll
+region. Wheel and keyboard scrolling stay inside that server; other pages and
+the graph viewport retain their own positions. Explorer/search selection reveals
+the matching row. Offscreen flow endpoints remain at marked viewport boundaries,
+with process-specific identities and labels; creating a connection requires a
+visible row. Smaller servers retain their editable process-node layout. Saved
+geometry stays logical and complete while the renderer compacts overflow frames.
+
+When imported elements have no saved placement, **Show unplaced elements** is
+enabled so they appear immediately. Users can turn it off to see precisely the
+named view's saved selection. The choice belongs to that page's URL; editing a
+view respects the explicitly selected membership and never silently adds a
+deselected element back into the saved view.
 
 Only Administrators may persist topology edits, drag shared nodes, create edges or save named layouts. Inspectors retain pan/zoom, multi-select, search, dependency highlight, group expand/collapse and personal panel sizes, without shared writes. Disable React Flow mutation handlers as well as UI edit controls, and enforce the same restrictions server-side.
 
@@ -96,6 +123,17 @@ saved view does not move its existing elements; snapping applies when editing.
 Subsystems are outer labelled groups; servers are nested groups with a header; processes are compact custom nodes. Use group geometry and valid parent relationships, not just visually overlapping rectangles. A process drag remains within its parent by default. Explicit Move to server opens a target picker and confirms the change. Moving a server between subsystems is likewise explicit.
 
 Selecting one process opens documentation immediately and exposes Inspect history and Monitor. Multi-select opens Inspect selected and Monitor selected. Clicking a flow displays its metadata. Connection handles create valid directed relationships. Renaming does not sever flow, bookmark or log associations.
+
+Clicking services in the diagram preserves the page's current pan and zoom,
+including after an explorer/search reveal. Selection updates documentation and
+highlighting without re-centring the graph. Explorer/search reveals and the
+explicit Fit diagram/Fit selection controls still navigate the viewport.
+
+For Administrators, pressing Delete with one process selected and focus in the
+diagram opens the existing deletion impact preview. Removal still requires
+explicit confirmation; Cancel preserves the model and Undo remains available.
+The shortcut ignores text editing, modified/repeated keys and multiple or
+cleared selections. Inspectors retain read-only navigation.
 
 Provide save state, undo/redo and delete impact preview. Multiple views reference the same entities. Collapsing a group hides child graphics but preserves the underlying flows; a group-level connection proxy may show a count, never create a new model edge. Search results reveal the real process and its ancestors. Keep diagram nodes independent from high-frequency log rendering so new lines do not rerender the entire graph.
 
@@ -287,6 +325,6 @@ Add a system catalogue/selector without changing the supplied light/dark palette
 
 Each page owns selected processes, time/filter/search inputs, panes/scroll and monitor controls. Switching a system in one page changes only that page and requires confirmation about its own active capture. A page for A must never draw a tooltip, search result, banner or log entry from B. Same-system shared configuration updates may prompt reload/review of that system's revision but must not retarget running sessions. Theme changes may follow the existing account preference but cannot reset these workspace states.
 
-System setup → **Import Ansible inventory files** opens an Administrator-only wizard that accepts direct INI/hosts/YAML and inventory ZIP companions as well as canonical JSON. The target system name and import-source ID stay visible. Display selected/ignored file names, detected format, groups/hosts/process counts, omitted-secret warnings without values, subsystem conflicts, credentials/parser/jump mapping and per-field changes. Host-only import is a successful supported outcome with zero processes, not an invented process diagram. The final confirmation is bound to the shown project/revision/preview.
+System setup → **Import Ansible inventory files** opens an Administrator-only wizard that accepts direct INI/hosts/YAML and inventory ZIP companions as well as canonical JSON. The target system and inventory-source names stay visible; their immutable IDs are available in technical details. Display selected/ignored file names, detected format, groups/hosts/process counts, omitted-secret warnings without values, subsystem conflicts, credentials/parser/jump mapping and per-field changes. Host-only import is a successful supported outcome with zero processes, not an invented process diagram. The final confirmation is bound to the shown project/revision/preview.
 
 On refresh or duplicated page, load the named system and safe personal layout; do not inherit live-control handles from copied storage or start SSH automatically. Offer explicit resume of owned detached sessions. Closing/stopping A must not stop B; logout is visibly account-wide. Add UI acceptance screenshots in **both themes**, two same-account pages in one browser context (two systems and the same system), including active filters, background slow page, imports and permission-denied states. See document 16 and AT91–AT120.

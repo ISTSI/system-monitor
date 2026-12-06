@@ -99,6 +99,44 @@ def test_tag_only_change_is_visible_in_exact_preview_and_preserves_manual_tags()
     assert second["config"]["servers"][0]["tags"] == ["application", "manual-tag"]
 
 
+def test_explicit_named_new_subsystem_is_previewed_and_does_not_change_legacy_mapping():
+    normalized = parsed()
+    selected = mapping(new_subsystem_names={"subsystem-app": "Application services"})
+    document = merge(config(), normalized, selected)
+    assert document["can_commit"]
+    assert document["config"]["subsystems"] == [
+        dict(id="subsystem-app", name="Application services", description="", tags=[])
+    ]
+    added = next(item for item in document["records"] if item["kind"] == "subsystem")
+    assert added["changes"] == [dict(field="name", before=None, after="Application services")]
+    assert merge(config(), normalized)["config"]["subsystems"][0]["name"] == "subsystem-app"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"new_subsystem_names": {"unmapped": "Unmapped"}},
+        {"new_subsystem_names": {"subsystem-app": " "}},
+        {"new_subsystem_names": {"subsystem-app": "Invalid\nname"}},
+        {"new_subsystem_names": {"subsystem-app": "x" * 257}},
+    ],
+)
+def test_named_subsystem_mapping_rejects_unused_or_invalid_names_without_echo(changes):
+    with pytest.raises(DomainError) as error:
+        merge(config(), parsed(), mapping(**changes))
+    assert error.value.code == "INVALID_MAPPING"
+    assert "Invalid\nname" not in error.value.message
+
+
+def test_named_subsystem_mapping_cannot_rename_existing_subsystem():
+    value = config()
+    value["subsystems"] = [dict(id="subsystem-app", name="Existing name", description="", tags=[])]
+    with pytest.raises(DomainError) as error:
+        merge(value, parsed(), mapping(new_subsystem_names={"subsystem-app": "Replace name"}))
+    assert error.value.code == "INVALID_MAPPING"
+    assert value["subsystems"][0]["name"] == "Existing name"
+
+
 def test_removing_previously_imported_tag_is_visible_and_keeps_unrelated_tag():
     normalized = parsed()
     first = merge(config(), normalized, mapping(tag_only_groups=["application"]))
@@ -259,3 +297,80 @@ def test_wildcard_directory_patterns_propose_only_the_confined_literal_root():
     assert result["config"]["connections"][0]["allowed_log_roots"] == ["/var/log/apps"]
     assert result["config"]["processes"][0]["log_source"] == source
     assert "NO_APPROVAL" in {item["code"] for item in result["warnings"]}
+
+
+@pytest.mark.parametrize("root_count", [25, 40, 41])
+def test_large_inventory_explicit_root_proposals_preserve_bound_and_reimport(root_count):
+    sample = json.loads((ROOT / "examples/project.example.json").read_text(encoding="utf-8"))
+    base_source = sample["processes"][0]["log_source"]
+    processes = [
+        {
+            "id": f"svc-{i}",
+            "name": f"Service {i}",
+            "log_source": {
+                **base_source,
+                "active_path": f"/var/log/cluster/app-{i}/active.log",
+                "rotated_patterns": [],
+                "archives": [],
+            },
+        }
+        for i in range(root_count)
+    ]
+    variables = {
+        "ansible_host": "192.0.2.20",
+        "ansible_user": "reader",
+        "inspector_processes": processes,
+    }
+
+    def normalized():
+        return parse_inventory(
+            "inventory.json",
+            json.dumps(
+                {"_meta": {"hostvars": {"node": variables}}, "application": {"hosts": ["node"]}}
+            ).encode(),
+            "canonical_json",
+        )
+
+    direct = merge(config(), normalized())
+    if root_count <= 40:
+        assert direct["can_commit"]
+        assert set(direct["config"]["connections"][0]["allowed_log_roots"]) == {
+            f"/var/log/cluster/app-{i}" for i in range(root_count)
+        }
+        hosts, procs = rows(direct)
+        repeated = merge(direct["config"], normalized(), hosts=hosts, processes=procs)
+        assert repeated["can_commit"]
+        assert repeated["config"] == direct["config"]
+        if root_count == 40:
+            changed = normalized()
+            changed["hosts"][0]["processes"][0]["log_source"]["active_path"] = (
+                "/var/log/new-root/active.log"
+            )
+            combined = merge(direct["config"], changed, hosts=hosts, processes=procs)
+            assert not combined["can_commit"]
+            assert any(c["code"] == "ROOT_MAPPING_REQUIRED" for c in combined["conflicts"])
+    else:
+        assert not direct["can_commit"]
+        assert any(
+            c["code"] == "ROOT_MAPPING_REQUIRED" and "40" in c["message"]
+            for c in direct["conflicts"]
+        )
+    variables["inspector_log_roots"] = ["/var/log/cluster"]
+    first = merge(config(), normalized())
+    assert first["can_commit"]
+    assert len(first["config"]["processes"]) == root_count
+    assert first["config"]["connections"][0]["allowed_log_roots"] == ["/var/log/cluster"]
+    hosts, procs = rows(first)
+    second = merge(first["config"], normalized(), hosts=hosts, processes=procs)
+    assert second["can_commit"]
+    assert second["config"] == first["config"]
+
+
+def test_explicit_root_proposal_must_cover_every_path_and_not_include_unused_roots():
+    source = parsed(processes=True)
+    host = source["hosts"][0]
+    for roots in (["/var/log/unrelated"], ["/var/log/inspector-demo", "/var/log/unrelated"]):
+        host["vars"]["inspector_log_roots"] = roots
+        preview = merge(config(), source)
+        assert not preview["can_commit"]
+        assert any(c["code"] == "ROOT_MAPPING_REQUIRED" for c in preview["conflicts"])

@@ -48,6 +48,7 @@ class InventoryLimits:
 
 
 DEFAULT_LIMITS = InventoryLimits()
+MAX_LOG_ROOTS = 40
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 _KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}\Z")
 _SENSITIVE = re.compile(
@@ -74,6 +75,7 @@ _RELEVANT = {
     "ansible_become",
     "inspector_subsystem",
     "inspector_processes",
+    "inspector_log_roots",
 }
 _SUFFIX_FORMAT = {".ini": "ini", ".yaml": "yaml", ".yml": "yaml", ".json": "canonical_json"}
 _ARCHIVE_SUFFIXES = (".zip", ".tar", ".tar.gz", ".tgz", ".gz", ".bz2", ".xz", ".7z")
@@ -660,6 +662,24 @@ def _template(value: Any) -> bool:
     return isinstance(value, list) and any(_template(child) for child in value)
 
 
+def valid_log_roots(value: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and 1 <= len(value) <= MAX_LOG_ROOTS
+        and all(
+            isinstance(root, str)
+            and 2 <= len(root) <= 4096
+            and root.startswith("/")
+            and not root.startswith("//")
+            and root == str(PurePosixPath(root))
+            and ".." not in root.split("/")
+            and not re.search(r"[\x00-\x1f\x7f-\x9f$`~{}\\;|&<>*?\[\]]", root)
+            for root in value
+        )
+        and len(set(value)) == len(value)
+    )
+
+
 @dataclass
 class _Entity:
     members: set[str] = field(default_factory=set)
@@ -946,7 +966,7 @@ class _Inventory:
         self, entity: _Entity, values: dict[str, Any], source: str, **origin: Any
     ) -> None:
         for key, value in values.items():
-            if key == "inspector_processes" or (
+            if key in {"inspector_processes", "inspector_log_roots"} or (
                 key in _RELEVANT
                 and isinstance(value, str)
                 and value.lstrip().startswith(("[", "{", "("))
@@ -1139,6 +1159,17 @@ class _Inventory:
                     field="ansible_connection",
                     line=effective_provenance.get("ansible_connection", {}).get("line"),
                 )
+            if "inspector_log_roots" in effective:
+                proposed_roots = effective["inspector_log_roots"]
+                root_origin = effective_provenance.get("inspector_log_roots", {})
+                if not valid_log_roots(proposed_roots):
+                    _fail(
+                        "INVALID_LOG_ROOTS",
+                        f"inspector_log_roots must contain 1–{MAX_LOG_ROOTS} distinct, literal, non-root absolute Linux directories.",
+                        source=root_origin.get("source"),
+                        field="inspector_log_roots",
+                        line=root_origin.get("line"),
+                    )
             processes = effective.get("inspector_processes", [])
             process_origin = effective_provenance.get("inspector_processes", {})
             if not isinstance(processes, list) or any(

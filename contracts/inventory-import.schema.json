@@ -129,6 +129,21 @@
         },
         "delete_missing_hosts": {
           "const": false
+        },
+        "new_subsystem_names": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "\\S"
+          },
+          "maxProperties": 1000,
+          "description": "Optional display names for explicitly mapped new subsystem IDs; existing subsystem names cannot be changed."
         }
       },
       "required": [

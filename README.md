@@ -1,5 +1,56 @@
 # System Inspector — Codex implementation package
 
+**6 December 2026 log-root capacity update — installed at https://localhost:8445:**
+the connection limit is 40 log roots (previously 20). The installed parser and
+both project schemas accept 40 and reject 41. The 300-source synthetic browser
+import also passed with 40 distinct roots per connection. The guarded backend-only
+deployment preserved all 49 tables, original sessions, state/cache and the
+frontend mount; no migration was needed. See [deployment evidence](progress/STATUS.md).
+
+**6 December 2026 PCS cluster update — installed at https://localhost:8445:**
+logical PCS service selection, cluster-aware history/live source selection and
+explicit inventory log-root proposals are deployed. The synthetic real-API
+300-source browser import and logical selection pass. All 49 database tables,
+retained state/cache and unrelated services passed the guarded preservation
+checks; schema remains `0016_optional_connection`. Refresh with Ctrl+F5.
+See [deployment evidence](progress/STATUS.md) and [PCS exporter guide](discover/PCS_EXPORT.md).
+**17 November 2026 topology sizing fix — installed at https://localhost:8445:**
+the diagram panel is capped at 650 CSS pixels and long explorer trees scroll
+independently. Narrow windows and 200% zoom retain reachable controls through
+normal page scrolling. Six full-workspace source cases, eleven graph regressions
+and four actual-served cases pass. The frontend update required no service
+restart or schema change. Refresh existing pages with **Ctrl+F5**.
+See [verification and rollback](progress/STATUS.md).
+
+**17 November 2026 deployment to https://localhost:8445:** the current import and
+topology updates, zoom-preserving selection and Delete shortcut are installed
+with the matching backend. Four actual-served browser cases pass across both
+roles and desktop sizes. Schema remains `0016_optional_connection`; consistent
+database/state/cache backups and rollback files are retained. Refresh existing
+pages with **Ctrl+F5**. See [deployment evidence](progress/STATUS.md).
+
+**17 November 2026 Delete shortcut:** on **https://localhost:8445** and the
+**https://localhost:8457** preview, an
+Administrator can select one process in the diagram and press **Delete** to
+open the existing impact preview and confirmation. Refresh existing pages.
+Ordinary cards and scrollable rows are verified, including Cancel and Undo;
+text editing and Inspector navigation are unaffected. The 8449 and 8444
+installations are unchanged. See [verification](progress/STATUS.md).
+
+**17 November 2026 zoom correction:** **https://localhost:8445** and the
+**https://localhost:8457** preview serve the service-selection fix. Refresh the page to keep your current pan and
+zoom when clicking processes. Both-role actual-served browser checks pass at
+both desktop sizes. See
+[verification and scope](progress/STATUS.md).
+
+**17 November 2026 source update:** import mapping/review uses readable names,
+imported processes appear immediately in the selected diagram, and servers
+with more than five visible processes have an internal scroll pane. Synthetic
+79-process browser checks pass at both desktop sizes. A separate synthetic
+manual preview is available at **https://localhost:8457**. This follow-up is
+also installed on **8445** with its matching named-subsystem backend update. See
+[verification and scope](progress/STATUS.md).
+
 **Import server JSON is installed at https://localhost:8445** following the
 16 November 2026 deployment authorization. Refresh the page, then choose
 **System → Import server JSON** as an Administrator. Generate one file per host
@@ -243,3 +294,12 @@ python tools/validate_deployment_examples.py
 Use `python tools/validate_package.py --verify-handoff` before changing any delivered file to verify hashes. Omit the hash flag after Codex edits the repository. The JSON Schema/YAML and inventory-example checks need locally available `jsonschema`/`PyYAML`; nothing downloads them. Read [tooling scope](tools/README.md).
 
 Passing these commands proves package consistency and the tested synthetic oracles only. It does **not** prove production authorization, MariaDB/FK migration behaviour, multi-window browser isolation, live SSH performance, real inventory import/commit or offline deployment. Those are explicit stage/release gates.
+
+## PCS cluster log source configuration
+
+The [PCS Docker exporter guide](discover/PCS_EXPORT.md) describes a standalone
+operator workflow for local node logs. A reviewed eligible-node manifest and
+replicated application logging configuration produce canonical inventory JSON.
+Normal migration does not require a new import. The new topology PCS logical
+service list opens the existing multi-source historical/live workflows; it
+does not report active placement. Source changes only, no deployment.

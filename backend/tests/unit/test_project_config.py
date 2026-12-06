@@ -335,6 +335,16 @@ def test_root_proposals_bound_all_paths_with_component_boundaries():
     reject(config, "path_pattern")
 
 
+def test_connection_log_root_count_limit_is_forty():
+    config = sample()
+    connection = config["connections"][1]
+    roots = connection["allowed_log_roots"]
+    roots.extend(f"/var/log/additional-{i}" for i in range(40 - len(roots)))
+    validate_project(config)
+    roots.append("/var/log/too-many")
+    reject(config, "allowed_log_roots")
+
+
 @pytest.mark.parametrize(
     "member",
     [

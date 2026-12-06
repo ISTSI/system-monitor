@@ -22,14 +22,15 @@ export type InventoryParsed = {
 export type InventoryMapping = {
   group_to_subsystem: Record<string, string>; host_to_subsystem: Record<string, string>; tag_only_groups: string[];
   credential_mapping: Record<string, string>; jump_mapping: Record<string, string | null>; parser_mapping: Record<string, string>;
+  new_subsystem_names?: Record<string, string>;
   preserve_existing_documentation: true; preserve_existing_layout: true; delete_missing_hosts: false;
 };
 export type InventoryPreview = {
   project_id: string; inventory_source_id: string; preview_id: string; expected_revision: number; expires_us: string;
   can_commit: boolean; process_count: number; warnings: InventoryDiagnostic[]; conflicts: InventoryDiagnostic[];
-  records: { kind: 'host' | 'process'; alias: string; local_id?: string; target_id: string; status: 'added' | 'changed' | 'unchanged' | 'conflicting' | 'unassigned' | 'absent'; changes: { field: string; before: unknown; after: unknown }[]; message?: string }[];
+  records: { kind: 'host' | 'process' | 'subsystem'; alias: string; local_id?: string; target_id: string; status: 'added' | 'changed' | 'unchanged' | 'conflicting' | 'unassigned' | 'absent'; changes: { field: string; before: unknown; after: unknown }[]; message?: string }[];
 };
 
 export function emptyInventoryMapping(): InventoryMapping {
-  return { group_to_subsystem: {}, host_to_subsystem: {}, tag_only_groups: [], credential_mapping: {}, jump_mapping: {}, parser_mapping: {}, preserve_existing_documentation: true, preserve_existing_layout: true, delete_missing_hosts: false };
+  return { group_to_subsystem: {}, host_to_subsystem: {}, tag_only_groups: [], credential_mapping: {}, jump_mapping: {}, parser_mapping: {}, new_subsystem_names: {}, preserve_existing_documentation: true, preserve_existing_layout: true, delete_missing_hosts: false };
 }

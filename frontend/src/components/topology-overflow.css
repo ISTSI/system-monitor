@@ -1,0 +1,52 @@
+.reactflow-canvas { position: relative; }
+.topology-flow-host { position: absolute; inset: 0; }
+
+/* The page, rather than its potentially very long tree, determines the canvas
+   height. Small windows scroll the details column without stretching the tree
+   or placing the initial diagram below the browser viewport. */
+.application.topology-application { height: 100dvh; min-height: 0; overflow: hidden; }
+.topology-application > .topbar { flex: 0 0 auto; }
+.topology-workspace { min-height: 0; overflow: hidden; }
+.topology-workspace > .system-bar,
+.topology-workspace > .workspace-toolbar,
+.topology-workspace > .workspace-status,
+.topology-workspace > .notice { flex-shrink: 0; }
+.topology-workspace > .topology-panel:not([hidden]) { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.topology-workspace .workspace-body { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.topology-workspace .explorer { min-height: 0; overflow: auto; }
+.topology-workspace .explorer > :not(.tree) { flex-shrink: 0; }
+.topology-workspace .tree { flex: 1 1 0; min-height: 0; overscroll-behavior: contain; }
+.topology-workspace .topology-area { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.topology-workspace .canvas-toolbar,
+.topology-workspace .dependency-toolbar { flex: 0 0 auto; }
+/* Bound the graph itself as well as the page: Fit uses this measured viewport. */
+.topology-workspace .graph-shell { flex: 1 0 430px; min-height: 430px; max-height: max(430px, min(650px, 65dvh)); }
+.topology-workspace .reactflow-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+.topology-workspace .process-details { flex-shrink: 0; }
+
+/* At browser zoom / narrow widths the toolbars and stacked explorer need more
+   than one screen. Keep normal page scrolling so every control stays reachable,
+   while the diagram and tree keep their own bounded viewports. */
+@media (max-width: 900px) {
+  .application.topology-application { height: auto; min-height: 100dvh; overflow: visible; }
+  .topology-workspace { overflow: visible; }
+  .topology-workspace > .topology-panel:not([hidden]),
+  .topology-workspace .workspace-body { flex: 0 0 auto; overflow: visible; }
+  .topology-workspace .explorer { flex: 0 0 auto; max-height: 340px; }
+  .topology-workspace .tree { flex: 0 0 auto; max-height: 180px; }
+  .topology-workspace .topology-area { flex: 0 0 auto; overflow: visible; }
+  .topology-workspace .graph-shell { flex: 0 0 430px; height: 430px; }
+}
+
+.server-process-frame { position: relative; }
+.diagram-node.server-process-frame > .node-header { height: 50px; min-height: 50px; }
+.server-process-frame .node-label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-process-scroll { height: 352px; margin: 8px 12px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-snap-type: y mandatory; }
+.server-process-scroll:focus-visible { outline: 2px solid var(--si-selection-border); outline-offset: 2px; border-radius: 4px; }
+.server-process-rows { display: flex; flex-direction: column; gap: 8px; }
+.server-process-rows > .process-card { flex: 0 0 64px; height: 64px; min-height: 64px; width: 100%; border-radius: 5px; scroll-snap-align: start; scroll-snap-stop: always; }
+.server-process-rows > .process-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-process-rows > .process-card small { max-width: none; }
+.server-process-rows > .process-card.dependency-highlight { border-style: dashed; border-color: var(--si-accent); }
+.server-process-count { min-height: 24px; padding: 0 12px; font-size: 11px; color: var(--si-text-muted); }
+.server-process-frame .react-flow__handle.server-process-proxy { background: var(--si-raised); border-color: var(--si-flow); pointer-events: none; }

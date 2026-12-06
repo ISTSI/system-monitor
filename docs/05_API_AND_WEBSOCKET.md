@@ -52,7 +52,13 @@ Preview mapping contains `group_to_subsystem`, `host_to_subsystem`,
 `preserve_existing_documentation:true`, `preserve_existing_layout:true` and
 `delete_missing_hosts:false`. Host overrides take precedence over group mappings.
 A new explicitly mapped subsystem ID creates a subsystem with that ID as its
-initial display name. Credential aliases must already be bound to this project;
+initial display name for legacy clients. Optional `new_subsystem_names` maps
+newly generated, explicitly mapped subsystem IDs to human-readable names. It
+defaults to an empty object, accepts only new mapped IDs in the selected project,
+and cannot rename an existing subsystem. Names use normal length/control and
+casefold-uniqueness validation. The name proposal participates in the stored
+mapping digest and atomic preview/commit; it does not create a subsystem early.
+Credential aliases must already be bound to this project;
 jump profiles and parser mappings must resolve here. Mapping does not approve
 these definitions for remote access.
 
@@ -63,6 +69,13 @@ optional local process ID, status and exact `{field,before,after}` changes.
 Statuses are `added`, `changed`, `unchanged`, `conflicting`, `unassigned` or
 `absent`. Unresolved conflicts block commit. A content-identical accepted
 reimport consumes staging without incrementing the topology revision.
+
+An explicitly named new subsystem adds a `kind:subsystem` record with its exact
+name change. Display labels resolve existing subsystem/profile/parser/credential
+references through the selected project's definitions; IDs remain API values.
+Inventory commit returns the authoritative `TopologyResponse`, which the page
+applies directly before closing the wizard rather than relying on a later tree
+selection or a second topology read.
 
 Raw uploads expire after 15 minutes, permit at most ten pending uploads per
 account and use two upload slots. Actual upload/expanded bytes and file counts

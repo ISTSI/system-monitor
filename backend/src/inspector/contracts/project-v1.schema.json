@@ -130,7 +130,7 @@
               "pattern": "^/[^\\u0000\\r\\n]*$"
             },
             "minItems": 0,
-            "maxItems": 20
+            "maxItems": 40
           }
         },
         "required": [
