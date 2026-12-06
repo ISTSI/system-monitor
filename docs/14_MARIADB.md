@@ -1,5 +1,13 @@
 # 14 — MariaDB persistence, configuration and lifecycle
 
+The **6 December 2026 topology full-screen update to 8445** changes only the
+active frontend index and immutable JS/CSS assets in the existing read-only web
+mount. Existing backend bytes, serving image, mount configuration and all 38
+container lifecycle/configuration identities matched before and after. No SQL,
+migration, restart, credential or cache operation was performed. The prior
+schema receipt is `0016_optional_connection`; the original index and assets
+remain available for frontend-only rollback. See [status](../progress/STATUS.md).
+
 The later **17 November topology sizing deployment to 8445** replaces only
 the frontend index and adds its immutable JS/CSS assets to the existing web
 mount. Backend, serving image, MariaDB schema `0016_optional_connection` and

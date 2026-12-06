@@ -87,6 +87,14 @@ browser zoom, use ordinary page scrolling with a bounded diagram and tree so
 controls and selected processes remain reachable. Layout changes belong to the
 current page and do not resize another window's panels.
 
+The topology toolbar offers **Full screen** immediately after **Hide details**
+(or **Show details**) for both roles. It expands only the topology toolbar and
+interactive canvas to fill the browser window, bypassing the normal 650-pixel
+cap. Fit diagram, pan/zoom, selection and permitted editing remain available.
+Click **Exit full screen** or press Escape to restore the previous layout,
+including explorer/details visibility. The existing graph remains mounted;
+this view change does not write configuration or create another workspace.
+
 ## Topology editing
 
 Import selectors and normal summaries use human-readable subsystem, connection,

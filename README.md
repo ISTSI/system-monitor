@@ -1,5 +1,12 @@
 # System Inspector — Codex implementation package
 
+**6 December 2026 topology full-screen update — installed at https://localhost:8445:**
+refresh with Ctrl+F5, then choose **Full screen / Pełny ekran** beside Hide details.
+Click the same button or press Esc to restore the previous layout. The graph
+retains its state, and Fit diagram uses the enlarged canvas. The frontend-only
+update retained prior assets and did not restart services or change MariaDB.
+See [deployment evidence](progress/STATUS.md).
+
 **6 December 2026 log-root capacity update — installed at https://localhost:8445:**
 the connection limit is 40 log roots (previously 20). The installed parser and
 both project schemas accept 40 and reject 41. The 300-source synthetic browser

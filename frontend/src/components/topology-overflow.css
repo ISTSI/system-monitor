@@ -24,6 +24,11 @@
 .topology-workspace .reactflow-canvas { flex: 1 1 0; height: auto; min-height: 0; }
 .topology-workspace .process-details { flex-shrink: 0; }
 
+/* The same diagram lives in this region in both modes. Native modal focus
+   handling makes the covered application inaccessible while it is expanded. */
+dialog.topology-area { position: relative; inset: auto; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.topology-fullscreen-toggle .icon { width: 16px; height: 16px; }
+
 /* At browser zoom / narrow widths the toolbars and stacked explorer need more
    than one screen. Keep normal page scrolling so every control stays reachable,
    while the diagram and tree keep their own bounded viewports. */
@@ -37,6 +42,12 @@
   .topology-workspace .topology-area { flex: 0 0 auto; overflow: visible; }
   .topology-workspace .graph-shell { flex: 0 0 430px; height: 430px; }
 }
+
+.topology-workspace .topology-area:modal { position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: none; overflow: auto; }
+.topology-area:modal > .process-details,
+.topology-area:modal > .dependency-toolbar { display: none; }
+.topology-workspace .topology-area:modal .graph-shell { flex: 1 0 180px; height: auto; min-height: 180px; max-height: none; }
+body:has(.topology-area:modal) { overflow: hidden; }
 
 .server-process-frame { position: relative; }
 .diagram-node.server-process-frame > .node-header { height: 50px; min-height: 50px; }

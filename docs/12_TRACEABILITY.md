@@ -1052,3 +1052,12 @@ interchange schemas, inventory parser and reconciliation, including the union
 with existing roots. Tests cover 25/40 derived roots, 41 rejected, 40 explicit
 roots, path validation, coverage, and idempotent reimport. Root confinement,
 approval and host-key trust requirements remain unchanged.
+
+## Topology full-screen follow-up
+
+R10, R34, R37, R47 and R49: [full-screen browser regressions](../frontend/e2e/topology_fullscreen.spec.ts)
+exercise the real workspace against a test-only synthetic API, including both
+roles, English/Polish, panel restoration, retained graph and zoom, nested
+editing dialogs, responsive layouts and two same-system pages within one
+browser context. The toggle is local presentation state, not a system or
+configuration mutation. See the latest progress entry for actual results.

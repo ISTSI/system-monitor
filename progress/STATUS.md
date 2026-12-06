@@ -1,5 +1,12 @@
 # Implementation status — version 3
 
+**6 December 2026 topology full screen — deployed to 8445:** the new button
+beside Hide details expands the same diagram to the browser viewport, with
+button/Esc restoration. All 3 source and 3 compiled synthetic browser cases,
+11 graph regressions and 40 units pass. Actual HTTPS index/JS/CSS hashes and
+readiness verified; all 38 container identities and configurations preserved.
+Frontend-only, no restart or migration. Refresh with Ctrl+F5.
+
 **17 November 2026 topology sizing fix — installed and browser-verified on 8445:**
 the diagram is directly capped at 650 CSS pixels, long explorer trees scroll
 independently, and narrow/200% layouts allow normal page scrolling with reachable
@@ -6400,3 +6407,77 @@ local synthetic tests for working SFTP and missing SFTP subsystem both passed:
 independent SFTP login with the same account/port, and authorized host-side
 subsystem/session policy review if that also fails. No actual SSH login,
 credential access, target modification, source change or deployment performed.
+
+## 2026-12-06 — topology full-screen follow-up (source verified)
+
+UI-only follow-up: the topology toolbar now has Full screen immediately after
+Hide/Show details. A native modal presents the same mounted graph at browser-window
+size, bypassing the normal 650-pixel cap; the explorer, details, dependency
+actions and app chrome are covered until Exit full screen or Escape. Pan/zoom,
+selection, Fit diagram, view controls and role-appropriate editing remain
+usable. The previous panel layout, selection and scroll are retained. English
+and Polish labels and semantic theme tokens are bundled; the state belongs to
+the current page only.
+
+Changed `frontend/src/components/SystemWorkspace.tsx`, `TopologyGraph.tsx`,
+`topology-overflow.css`, `frontend/src/i18n/topology.pl.ts` and the UI/traceability
+documentation. Added `frontend/e2e/topology_fullscreen.{harness.html,harness.tsx,playwright.config.ts,spec.ts}`
+with a 96-process synthetic workspace and intercepted API solely for tests.
+
+Actual commands from `frontend/` using the repository's portable Node 24.22.0
+and npm 11.19.1 on PATH:
+
+- `node node_modules/typescript/bin/tsc --noEmit` — pass.
+- `npm.cmd run build` — pass, including final source; Vite reports a
+  bundle-size warning.
+- `npm.cmd test` — 40 passed, generated API types match.
+- `node node_modules/eslint/bin/eslint.js src e2e tests scripts --max-warnings 0`
+  — pass; final focused lint of changed TypeScript files also passed.
+- `node node_modules/@playwright/test/cli.js test -c e2e/topology_fullscreen.playwright.config.ts`
+  — final 3 passed: both roles, retained graph identity/pan/zoom, both exit
+  methods, nested edit dialog Escape, previously hidden panels, same-context
+  duplicated page, Polish dark mode and 640x360 / 1280x720 / 1920x1080 sizes.
+- `node node_modules/@playwright/test/cli.js test -c e2e/topology_overflow.playwright.config.ts`
+  — 11 passed (existing selection/overflow/flow regressions).
+
+Visually inspected synthetic light/dark full-screen captures under
+`frontend/test-results/topology-fullscreen/`. Real MariaDB/API browser and
+installed-browser checks were not run: the previous disposable 8457 fixture's
+protected directory was inaccessible in this session and this is a frontend-only
+change. No existing installation, credentials, schema, configuration, SSH
+target or cache was touched. The built frontend is ready for separately
+authorized deployment; Stage 08 offline qualification remains open.
+
+## 2026-12-06 — authorized topology full-screen deployment on 8445
+
+Following explicit `Deploy to 8445`, staged the already verified frontend and
+used `.cache/deploy_topology_fullscreen_8445_20261206.py` for preflight and
+atomic installation. `backend/.venv/Scripts/python.exe` with `preflight` first
+failed at the Docker sandbox boundary; the escalated preflight and `install`
+both passed. Verified the previous 40-root backend snapshot hashes, existing
+web asset manifest, non-root read-only container configuration, exact loopback
+8445 binding and HTTPS readiness with the installed public certificate as
+the trust anchor. No authentication or target SSH was needed.
+
+The installer froze the candidate and backed up the entire old web artifact in
+`.state/topology-fullscreen-8445-20261206/`. It added immutable assets before
+atomically switching the index. HTTPS GET of the index, JS and CSS matched
+the new build hashes; license files matched locally. Every old non-index web
+file retained its hash; all 38 container identities, start times, mount and
+configuration hashes matched exactly. No database/state/cache operation,
+credential access, service restart or migration; backend bytes matched the
+previous receipt whose schema was `0016_optional_connection`. Other ports
+unchanged. Public receipt: `verification/topology-fullscreen-8445-20261206/installed.json`.
+
+Additional compiled-application browser cases (3 passed) load the exact
+verified `frontend/dist` assets against an isolated synthetic API, exercising
+the full App rather than the source harness; no API requests or test credentials
+sent to 8445. Actual installed HTTPS assets were independently hash-verified;
+authenticated installed-API browser checks were intentionally not performed.
+Command from `frontend/`, portable Node on PATH:
+`$env:INSPECTOR_FULLSCREEN_BUILT='1'; $env:INSPECTOR_E2E_SERVED_ASSETS='0'; node node_modules/@playwright/test/cli.js test -c e2e/topology_fullscreen.playwright.config.ts`.
+Typecheck passed before that run and compiled screenshot inspected. The
+installation remains ready. Frontend-only rollback, if needed: run
+`backend/.venv/Scripts/python.exe .cache/deploy_topology_fullscreen_8445_20261206.py rollback`;
+the guarded procedure switches only the index back to its saved bytes. Do not
+restore SQL or change backend mounts for this UI update. Stage 08 remains open.

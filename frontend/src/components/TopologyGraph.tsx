@@ -175,7 +175,7 @@ export default function TopologyGraph({ config, view, editable, selection, selec
   }
   function nodeClick(event: MouseEvent, node: DiagramNode) { onSelect({ kind: kindOf(config, node.id), id: node.id }, event.shiftKey || event.ctrlKey || event.metaKey); }
   function deleteKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Delete' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || saving || !onDelete || document.querySelector('dialog:modal')) return;
+    if (event.key !== 'Delete' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || saving || !onDelete || document.querySelector('dialog:modal:not(.topology-area)')) return;
     if (selection?.kind !== 'process' || selectedIds.length !== 1 || selectedIds[0] !== selection.id) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input,textarea,select,[role="textbox"]'))) return;
