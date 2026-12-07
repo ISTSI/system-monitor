@@ -9,16 +9,19 @@ export type Process = Documented & { server_id: string; pcs_resource_name: strin
 export type Connection = { id: string; name: string; host: string; port: number; username: string; credential_ref: string; jump_connection_id: string | null; allowed_log_roots: string[] };
 export type Parser = { id: string; name: string; timestamp: { kind: 'iso8601_prefix'; naive_timezone: 'UTC' } | { kind: 'fixed_width'; width: number; format: string; naive_timezone: 'UTC' }; correlation_markers: { key: string; prefix: string; terminators: string }[] };
 export type Flow = { id: string; name: string; source_process_id: string; target_process_id: string; protocol: string; description: string };
+export type LogicalProcess = { id: string; name: string; description: string; instance_ids: string[]; pcs_cluster: string | null; pcs_resource: string | null; x: number; y: number };
+export type LogicalFlow = { id: string; name: string; description: string; protocol: string; source_id: string; target_id: string };
 export type Geometry = { element_id: string; x: number; y: number; width: number; height: number; collapsed: boolean };
 export type View = { id: string; name: string; nodes: Geometry[]; flow_ids: string[] };
 export type Config = {
   schema_version: '2.0'; project: { id: string; name: string; description: string; revision: number; display_timezone: 'UTC' };
   subsystems: Subsystem[]; servers: Server[]; processes: Process[]; flows: Flow[]; views: View[];
+  logical_processes?: LogicalProcess[]; logical_flows?: LogicalFlow[];
   connections?: Connection[]; parsers?: Parser[]; settings?: { ui: { product_name: string; locale: 'en' }; live: { poll_interval_ms: number; reorder_buffer_ms: number; record_by_default: boolean } };
 };
 export type Topology = Omit<components['schemas']['TopologyResponse'], 'config'> & { config: Config };
 export type Selection = { kind: EntityKind; id: string };
-export type SearchResult = Selection & { name: string; view_id: string | null };
+export type SearchResult = { kind: EntityKind | 'logical_process' | 'logical_flow'; id: string; name: string; view_id: string | null };
 export type DeleteImpact = { entities: { kind: EntityKind; id: string; name: string }[]; flows: string[]; views: string[]; investigations: unknown[]; active_sessions: unknown[] };
 export type EditEntity = Subsystem | Server | Process | Connection | Parser | Flow | View;
 

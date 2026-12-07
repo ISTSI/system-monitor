@@ -1,5 +1,18 @@
 # System Inspector — Codex implementation package
 
+**7 December 2026 logical topology — installed at https://localhost:8445:**
+the default application diagram now documents transfers between logical
+processes independently of cluster nodes. The retained physical topology
+documents placement and individual log sources. Exact PCS cluster/resource
+matches group new instances; manual groups and shared flow metadata remain
+revisioned configuration. The backend schema advances to
+`0017_logical_topology`. All 48 pre-existing non-version tables remained
+intact, and state/cache, original sessions and other services were preserved.
+Refresh with **Ctrl+F5**; existing configurations open as a non-destructive
+logical preview. Review groups/flows and choose **Save logical topology** to
+materialize the new definitions. See [domain contract](docs/03_DOMAIN_AND_CONFIG.md)
+and [deployment verification](progress/STATUS.md).
+
 **6 December 2026 topology full-screen update — installed at https://localhost:8445:**
 refresh with Ctrl+F5, then choose **Full screen / Pełny ekran** beside Hide details.
 Click the same button or press Esc to restore the previous layout. The graph

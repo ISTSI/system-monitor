@@ -13,7 +13,9 @@ The structural contract is `contracts/project.schema.json`; the examples in YAML
 | Connection profile | Stable ID, display name, host, port, username, credential reference, optional jump connection ID, proposed allowed log roots |
 | Credential | Separate server-owned record; reference ID and safe label are visible; encrypted password and nonce/key version are not exported |
 | Parser profile | Stable ID, timestamp strategy, encoding policy, optional correlation markers and severity tokens; no executable code |
-| Flow | Stable ID, source and target process IDs, label/protocol/documentation; direction is meaningful |
+| Logical process | Stable project-scoped ID, shared name/documentation, zero or more configured physical instance IDs, optional explicit PCS cluster/resource association, independent logical geometry |
+| Logical flow | Stable ID, source and target logical process IDs, label/protocol/documentation; direction is meaningful independently of placement |
+| Legacy flow | Original stable ID and physical source/target process IDs; retained for version-2 interchange and historical snapshots, not the primary data-flow diagram |
 | View | Stable ID, displayed element IDs and per-view geometry/collapse state, selected flow IDs; entity descriptions are not duplicated here |
 | Investigation | Stable ID, server-assigned owner_user_id, revision, selected process IDs and name snapshots, exact time bounds, filter, pane layout, collection/job references, notes, pin state |
 | Source revision | Stable identity of collected remote content/generation, source configuration snapshot, remote path/member identity, available byte intervals and checksum metadata |
@@ -23,6 +25,36 @@ The structural contract is `contracts/project.schema.json`; the examples in YAML
 | Pin group | Owned investigation ID, immutable group ID, shared description, ordered member bookmark IDs and creation microseconds; 1–100 distinct selected events with retained single-anchor text/provenance |
 
 IDs in examples are readable strings for fixture clarity. The implementation may use UUIDs for newly created records; IDs are immutable and cannot be reused to refer to a different object. A renamed process is still the same configured instance. Multiple instances of the same program are distinct records, not inferred by PID or executable name.
+
+### Logical topology (December 2026)
+
+Two optional, paired version-2 interchange arrays, `logical_processes` and
+`logical_flows`, store the logical layer. Each configured physical process
+belongs to exactly one logical process in committed logical configurations.
+An empty logical process may document an application with no configured log
+sources. A logical flow uses `source_id` and `target_id`, never a physical
+process ID. Multiple labelled transfers between the same ordered pair remain
+distinct definitions but share one counted diagram arrow.
+
+Legacy configs without the arrays are converted deterministically for reading
+and presented as a reviewable conversion preview, with an explicit Save
+logical topology action. They are materialized at the next revision-checked
+configuration write. Physical
+IDs, legacy flows, view geometry and historical events remain unchanged.
+Distinct legacy transfer descriptions are not discarded or deduplicated by
+name; review and edit those relationships in the logical view. A legacy
+configuration import preserves existing explicit logical definitions and
+converts newly introduced legacy flows. New exports include the additive
+arrays; import into older software with a closed pre-extension schema requires
+a deliberate compatibility conversion, not silent loss of logical edges.
+
+Only exact PCS resource names on servers having exactly one explicit
+`pcs-cluster-<id>` tag are automatically grouped. Other instances receive
+standalone logical records until an administrator explicitly reassigns them.
+An existing assignment, name, geometry and flow are not changed when an
+inventory reimport adds another configured node. Removing a physical instance
+does not delete its logical transfer relationships, even if the group becomes
+empty. Delete an empty logical group with an explicit related-flow confirmation.
 
 A log source includes the active file, rotated plain files and historical archives for that process. These are not separate process objects. A profile can specify an exact archive member or safe glob patterns; never assume the first member is the intended log. Duplicate archive member names require ordinal identity, not name alone.
 

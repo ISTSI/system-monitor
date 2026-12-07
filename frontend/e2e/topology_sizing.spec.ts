@@ -74,7 +74,7 @@ async function seed(page: Page) {
   return { projectId, config: (await saved.json() as Topology).config };
 }
 async function open(page: Page, projectId: string) {
-  await page.goto(`/systems/${projectId}/topology`);
+  await page.goto(`/systems/${projectId}/topology?topology=physical`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   const workspace = await page.getByTestId('workspace-id').textContent() ?? '';
   leases.get(page.context())?.push({ projectId, workspace });

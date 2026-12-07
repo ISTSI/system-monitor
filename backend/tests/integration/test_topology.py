@@ -16,6 +16,8 @@ from inspector.persistence.models import (
     EntityIdentity,
     EntityNameSnapshot,
     Flow,
+    LogicalFlow,
+    LogicalMembership,
     Process,
     Server,
     TopologySnapshot,
@@ -40,6 +42,7 @@ async def seed(client, project_id):
         f"/api/v1/projects/{project_id}/topology", json={"expected_revision": 1, "config": value}
     )
     assert result.status_code == 200, result.text
+    assert result.json()["logical_materialized"] is True
     return result.json()
 
 
@@ -178,6 +181,8 @@ def remove_impact(config, impact):
     removed = {item["id"] for item in impact["entities"]}
     for collection in topology.COLLECTIONS:
         value[collection] = [item for item in value[collection] if item["id"] not in removed]
+    for group in value["logical_processes"]:
+        group["instance_ids"] = [pid for pid in group["instance_ids"] if pid not in removed]
     for view in value["views"]:
         view["nodes"] = [node for node in view["nodes"] if node["element_id"] not in removed]
         view["flow_ids"] = [
@@ -423,6 +428,12 @@ async def test_mariadb_rejects_cross_project_topology_foreign_keys_directly(foun
             json={"expected_revision": 2, "config": config},
         )
         assert saved.status_code == 200, saved.text
+        only_b_group = next(
+            group
+            for group in saved.json()["config"]["logical_processes"]
+            if "only-b-process" in group["instance_ids"]
+        )
+        a = (await client.get(f"/api/v1/projects/{foundation.project_a}/topology")).json()["config"]
     statements = (
         update(Server)
         .where(Server.project_id == foundation.project_a, Server.id == "h-ingest-a")
@@ -439,6 +450,18 @@ async def test_mariadb_rejects_cross_project_topology_foreign_keys_directly(foun
         update(ViewFlow)
         .where(ViewFlow.project_id == foundation.project_a, ViewFlow.flow_id == "f-ingest-parser")
         .values(flow_id="only-b-flow"),
+        update(LogicalMembership)
+        .where(
+            LogicalMembership.project_id == foundation.project_a,
+            LogicalMembership.process_id == "p-ingest-a",
+        )
+        .values(logical_id=only_b_group["id"]),
+        update(LogicalFlow)
+        .where(
+            LogicalFlow.project_id == foundation.project_a,
+            LogicalFlow.id == a["logical_flows"][0]["id"],
+        )
+        .values(target_id=only_b_group["id"]),
     )
     for statement in statements:
         async with foundation.database.sessions() as session:

@@ -1,5 +1,26 @@
 # 06 — Interface and interaction design
 
+## Logical and physical topology
+
+The default **Logical topology** has one card per application function, with
+the configured instance count and PCS cluster label where applicable. The
+arrow joins logical processes; multiple transfers between the same ordered
+pair share a counted edge with individually selectable descriptions.
+Administrators create/edit flows between logical IDs, edit group memberships
+and shared Markdown, and drag cards independently of the physical diagram.
+Inspectors can select, search, pan, zoom and inspect the same logical graph
+without editing it. Upstream/downstream selection traverses logical flows.
+
+The detail panel lists configured instances and individual hosts. Users can
+choose a subset for history/live, or include downstream/upstream neighbors;
+the existing source and monitoring limits still apply to physical instances.
+A placement shortcut reveals the original instance in **Physical topology**,
+which retains the nested subsystem/server/process views and independent
+geometry. Legacy physical instance arrows are not drawn in the placement
+view. Neither view reports active PCS placement or inferred health. The
+mode and selections remain page-local; no switch starts SSH or changes
+another browser window.
+
 ## Visual direction: two equivalent themes
 
 The current references are `assets/themes/light-cool-slate.png` (**Light — Cool Slate**) and `assets/themes/dark-graphite-dusk.png` (**Dark — Graphite Dusk**). The original `assets/style-reference.png` is retained only as a legacy attachment. Do not blend the old navy/gold treatment into these themes.

@@ -651,6 +651,87 @@
       "title": "SnapshotFlow",
       "type": "object"
     },
+    "SnapshotLogicalFlow": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 256,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 100000,
+          "title": "Description",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 128,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "target_id": {
+          "maxLength": 128,
+          "title": "Target Id",
+          "type": "string"
+        },
+        "protocol": {
+          "default": "",
+          "maxLength": 512,
+          "title": "Protocol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "source_id",
+        "target_id"
+      ],
+      "title": "SnapshotLogicalFlow",
+      "type": "object"
+    },
+    "SnapshotLogicalProcess": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 256,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 100000,
+          "title": "Description",
+          "type": "string"
+        },
+        "instance_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Instance Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "instance_ids"
+      ],
+      "title": "SnapshotLogicalProcess",
+      "type": "object"
+    },
     "SnapshotNode": {
       "additionalProperties": false,
       "properties": {
@@ -761,6 +842,22 @@
           },
           "maxItems": 10000,
           "title": "Flows",
+          "type": "array"
+        },
+        "logical_processes": {
+          "items": {
+            "$ref": "#/$defs/SnapshotLogicalProcess"
+          },
+          "maxItems": 200,
+          "title": "Logical Processes",
+          "type": "array"
+        },
+        "logical_flows": {
+          "items": {
+            "$ref": "#/$defs/SnapshotLogicalFlow"
+          },
+          "maxItems": 10000,
+          "title": "Logical Flows",
           "type": "array"
         }
       },

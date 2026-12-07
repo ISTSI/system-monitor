@@ -453,7 +453,7 @@ def reconcile(
     value = copy.deepcopy(config)
     validate_extensions(parsed)
     by_id = {
-        collection: {item["id"]: item for item in value[collection]}
+        collection: {item["id"]: item for item in value.get(collection, [])}
         for collection in topology.COLLECTIONS
     }
     hosts = {row.alias: row for row in host_rows}
@@ -921,6 +921,22 @@ def reconcile(
     if not conflicts:
         try:
             project_config.validate_project(value)
+            value = topology.logical_topology.materialize(value)
+            project_config.validate_project(value)
+            group_names = {
+                pid: group["name"]
+                for group in value["logical_processes"]
+                for pid in group["instance_ids"]
+            }
+            for record in records:
+                if record["kind"] == "process" and record["status"] == "added":
+                    record["changes"].append(
+                        dict(
+                            field="logical_process",
+                            before=None,
+                            after=group_names[record["target_id"]],
+                        )
+                    )
         except DomainError as error:
             conflicts.append(dict(code=error.code, message=error.message))
     return dict(

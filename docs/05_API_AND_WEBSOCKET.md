@@ -1,5 +1,20 @@
 # 05 — HTTP API and live protocol
 
+## Logical topology extension
+
+The existing revisioned topology GET/PUT and configuration preview/commit/export
+carry paired optional `logical_processes` and `logical_flows` arrays in the
+v2 project document. A logical process lists physical `instance_ids`; a
+logical flow references logical `source_id` and `target_id`. Both roles
+receive safe logical definitions, while only Administrators may commit them.
+Membership is unique and all references must resolve in the route project.
+Legacy documents receive a deterministic read projection (the response's
+`logical_materialized` flag is false) and are materialized
+on a normal configuration transaction. History/live requests keep physical
+process IDs and all existing project/workspace/ownership checks. Investigation
+bundles may include a sanitized logical snapshot limited to the selected
+physical instances; no connection or path credentials are added.
+
 ## Stage 07 inventory and parser diagnostics API
 
 These implemented routes use `/api/v1/projects/{project_id}`. Every route is

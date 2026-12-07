@@ -181,10 +181,14 @@ For Pacemaker-managed Docker resources with local node logs, the standalone
 operator-provided cluster snapshot into canonical inventory JSON. An explicit
 reviewed resource-to-node manifest is required; runtime placement is not a
 source identity. Keep the generated cluster group as a server tag on import.
-The topology's PCS logical service list uses the selected project, explicit
-cluster tag and exact PCS resource name to group existing physical processes;
-actions reuse current historical/live multi-source endpoints and access
-checks. No new runtime discovery, privileges, API or persistence schema.
+The logical topology uses the selected project, explicit cluster tag and exact
+PCS resource name to group previously unassigned physical processes. The
+reviewed inventory commit persists the resulting memberships and logical
+processes in the same revision transaction; existing manual group assignments,
+names, flow definitions and geometry survive reimport. Actions expand the
+selected logical groups into physical instance IDs for the existing
+historical/live endpoints and access checks. No runtime discovery or new
+target privileges are introduced.
 
 ## Explicit log-root proposals for large inventories
 

@@ -17,14 +17,14 @@ An operator documents one of several configured system topologies, selects the p
 
 | ID | Requirement |
 |---|---|
-| R05 | Create, rename, document and delete subsystems, physical servers and configured process instances through the UI. Preserve stable internal identities. |
-| R06 | Visually contain servers within one subsystem and processes within one server. A server cannot belong to multiple subsystems. Reparenting is explicit and validated, not an accidental drag side effect. |
-| R07 | Add directed, labelled process-to-process data-transfer relationships within or across servers/subsystems. Store protocol and descriptive metadata where supplied. |
+| R05 | Create, rename, document and delete subsystems, physical servers, configured process instances and logical processes through the UI. Preserve stable internal identities. |
+| R06 | In physical topology, visually contain servers within one subsystem and process instances within one server. A server cannot belong to multiple subsystems; each physical instance belongs to one logical process independently of its server. Reparenting is explicit and validated, not an accidental drag side effect. |
+| R07 | Add directed, labelled logical-process-to-logical-process data-transfer relationships within or across subsystems, independent of physical placement. Preserve protocol and descriptive metadata. Retain legacy instance relationships for compatibility; the logical topology is the default diagram. |
 | R08 | Selecting an element opens a documentation/configuration inspector; read formatted Markdown safely. Documentation is shared across diagram views. |
-| R09 | Search the complete **active system only**, not another window’s system, by server/process name, configured PCS resource name, tags and documentation. Selecting a result opens a relevant view, expands ancestors and centres/highlights it. |
+| R09 | Search the complete **active system only**, not another window’s system, by server, physical/logical process and flow name, configured PCS resource name, tags and documentation. Selecting a result opens the corresponding perspective, expands physical ancestors where applicable and centres/highlights it. |
 | R10 | Provide pan/zoom, selection, multi-selection, drag/resize, collapse/expand, fit-to-selection, minimap, undo/redo and multiple named views. Do not duplicate model entities just to display them in another view. |
 | R11 | Edit topology in UI, export/import editable versioned YAML/JSON, and read uploaded Ansible static INI/extensionless hosts files, YAML inventories, supported inventory bundles and canonical JSON with preview/reconciliation (R51–R54). Preserve stable IDs and metadata on reimport. |
-| R12 | Highlight upstream/downstream dependencies and add selected neighbours to an investigation/live selection. Topology links describe possible transfers; they do not establish actual causality. |
+| R12 | Highlight upstream/downstream logical dependencies and expand selected neighbours to their configured physical instances for investigation/live selection. Topology links describe possible transfers; they do not establish actual causality or active placement. |
 
 ## SSH, configuration and logs
 
@@ -66,7 +66,7 @@ An operator documents one of several configured system topologies, selects the p
 
 | ID | Requirement |
 |---|---|
-| R34 | Implement Light — Cool Slate and Dark — Graphite Dusk, following the two new images in assets/themes/. Use consistent nested subsystem/server/process cards, blue data-flow arrows and a selectable process-details/log workspace. The new references supersede the original navy/gold direction. Keep log text readable, keyboard navigation and accessible state indicators. |
+| R34 | Implement Light — Cool Slate and Dark — Graphite Dusk, following the two new images in assets/themes/. Use consistent nested subsystem/server/instance cards in physical topology, logical process cards with blue data-flow arrows in logical topology, and a selectable process-details/log workspace. The new references supersede the original navy/gold direction. Keep log text readable, keyboard navigation and accessible state indicators. |
 | R35 | Authenticate and authorise sensitive routes and object access, protect sessions/CSRF/WebSockets, encrypt stored SSH secrets, strictly verify host keys, sanitise untrusted rendering and validate archives/configuration. Application roles never grant shell/sudo/target write access. |
 | R36 | Supply offline-installable release artifacts, local assets, backup/restore and update/rollback procedures; document tested Ubuntu and Rocky environments. |
 | R37 | Supply automated unit, API, SSH integration and browser tests plus a labelled synthetic demo. Record requirement-to-test traceability and measured performance. |

@@ -403,7 +403,7 @@ def assemble(output: Path, refs: dict[str, str]) -> dict[str, Any]:
         "application": "System Inspector",
         "version": "0.1.0",
         "created_at": datetime.now(UTC).isoformat(),
-        "expected_schema": "0016_optional_connection",
+        "expected_schema": "0017_logical_topology",
         "images": images,
         "files": files,
         "qualification": report["qualification"],

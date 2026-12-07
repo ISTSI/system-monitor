@@ -10,7 +10,7 @@ const root = resolve('..');
 const fixturePath = process.env.INSPECTOR_E2E_INVENTORY_FIXTURE;
 const fixture = fixturePath ? JSON.parse(readFileSync(fixturePath, 'utf8')) as { synthetic: boolean; origin: string; ssh_enabled: boolean } : null;
 if (fixture && (!fixture.synthetic || fixture.origin !== origin || fixture.ssh_enabled !== false)) throw new Error('The SSH-disabled synthetic 8457 fixture is required.');
-const evidence = resolve(root, 'verification/topology-delete-key-20261117');
+const evidence = resolve(process.env.INSPECTOR_E2E_LOGICAL_DELETE_EVIDENCE ?? resolve(root, 'verification/topology-delete-key-20261117'));
 const errors = new WeakMap<BrowserContext, string[]>();
 const workspaces = new WeakMap<BrowserContext, { projectId: string; workspace: string }[]>();
 
@@ -84,7 +84,7 @@ async function seed(page: Page, count: number) {
 }
 
 async function open(page: Page, projectId: string) {
-  await page.goto(`/systems/${projectId}/topology`);
+  await page.goto(`/systems/${projectId}/topology?topology=physical`);
   await expect(page.locator('.reactflow-canvas')).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   const workspace = await page.getByTestId('workspace-id').textContent() ?? '';
@@ -149,6 +149,8 @@ for (const count of [2, 6]) test(`Delete previews, cancels, confirms and undoes 
     const deleted = await topology(page, seeded.projectId);
     expect(deleted.config.processes.map(item => item.id)).toEqual(seeded.processIds.slice(1));
     expect(deleted.config.flows).toEqual([]); expect(deleted.config.views[0].nodes.some(node => node.element_id === seeded.processIds[0])).toBe(false);
+    expect(deleted.config.logical_flows).toEqual(seeded.config.logical_flows);
+    expect(deleted.config.logical_processes?.some(group => group.instance_ids.includes(seeded.processIds[0]))).toBe(false);
     await expect(duplicate.getByRole('dialog')).toHaveCount(0); await expect(processButton(duplicate, 2)).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(processButton(page, 1)).toBeVisible();

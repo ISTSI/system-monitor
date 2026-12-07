@@ -6481,3 +6481,133 @@ installation remains ready. Frontend-only rollback, if needed: run
 `backend/.venv/Scripts/python.exe .cache/deploy_topology_fullscreen_8445_20261206.py rollback`;
 the guarded procedure switches only the index back to its saved bytes. Do not
 restore SQL or change backend mounts for this UI update. Stage 08 remains open.
+
+## 2026-12-06 — Logical process topology and instance-independent flows (source)
+
+Implemented the user-approved topology redesign. The new default logical
+diagram uses persistent logical process IDs and directed logical flow IDs;
+physical topology retains server/subsystem/instance identities, source config,
+named view geometry and individual log investigation. Exact, explicitly tagged
+PCS cluster/resource matches group new instances. Existing assignments, shared
+flow metadata and logical positions are retained across reimport. One rendered
+edge per ordered logical pair can represent several individually documented
+transfers. Legacy configurations receive a non-destructive conversion preview;
+review/save materializes it in a revisioned transaction. Physical instance
+removal previews membership changes without deleting logical flows. History
+and live selection expand into unchanged physical process IDs, subject to the
+existing permissions, quota and workspace lease rules.
+
+Changed: backend `logical_topology.py`, `topology.py`, `project_config.py`,
+`inventory.py`, `investigation_bundles.py`, `database.py`, ORM models,
+new Alembic revision `0017_logical_topology`, project and bundle schemas,
+OpenAPI/generated frontend API types; frontend `LogicalTopology.tsx` and
+semantic CSS, SystemWorkspace, physical graph, PCS projection, inventory labels,
+English/Polish Help/translation, tests and lint configuration. Updated product,
+domain, UI, API, inventory, MariaDB, workspace, acceptance and traceability
+documents and future release schema metadata. The three new tables have
+project-leading composite FKs; no existing table or event ID is rewritten by
+the migration. Downgrade refuses persisted logical configuration.
+
+Verification actually run (portable Python 3.13 and Node from the workspace):
+
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit -q --tb=short -rs`:
+  **1001 passed, 5 skipped**, Windows-specific symlink/POSIX/open-file rename
+  limitations with five existing WebSocket deprecation warnings. Additional
+  final conversion-preview/API tests: `-m pytest backend/tests/unit/test_logical_topology.py
+  backend/tests/unit/test_api_boundary.py -q --tb=short`, **16 passed**.
+- Ruff check/format and targeted mypy for logical_topology, project_config,
+  topology, inventory and investigation_bundles passed. Frontend
+  `npm run lint`, `npm test` (**40 passed**, generated API check included),
+  `npm run typecheck` and `npm run build` passed; Vite reports existing style
+  of large-chunk warning, not a build failure.
+- Authorized local disposable migration via
+  `backend/.venv/Scripts/python.exe .cache/import_topology_browser_20261117.py migrate`
+  passed. In a fresh isolated test schema
+  `inspector_test_logical_r2_261206`, local Linux Compose runner command
+  `python -m pytest tests/integration/test_topology.py -q --tb=short -p no:cacheprovider`
+  passed **10/10**, including forged cross-project membership and flow FK
+  failures. First isolated integration run had nine passes and an undefined
+  variable in the newly extended test; fixed and reran in a new empty schema.
+- Real FastAPI/MariaDB browser fixture at 8457, synthetic protected accounts,
+  local compiled assets, SSH disabled. Playwright
+  `logical_topology.spec.ts inventory.spec.ts topology_delete.spec.ts -g
+  'logical cluster flow|PCS 300-source|Delete'`: **5 passed**. The 300-source
+  fixture yielded 99 logical groups, four-source history selection, and all
+  40 explicit log roots per host. Logical flow persistence/reload, search,
+  manual membership/undo, independent same-account pages, both roles,
+  history/live source selection (no actual SSH start), and physical
+  delete/cancel/undo were exercised. Light and dark screenshots inspected.
+  Reports: `verification/stage-1/logical-topology-acceptance.json`;
+  screenshots under `verification/logical-topology/` and
+  `verification/logical-topology-browser*.png`.
+  After the final conversion-preview flag and layout polish, reran
+  `logical_topology.spec.ts inventory.spec.ts -g 'logical cluster flow|PCS 300-source'`:
+  **2 passed**; the disposable fixture was then stopped successfully.
+  Report: `verification/stage-1/logical-topology-final-smoke.json`.
+- `backend/.venv/Scripts/python.exe tools/validate_schemas.py` passed
+  (21 schemas, 103 valid and 36 rejected invalid instances).
+  `-m unittest discover -s tests/package -q` ran 129 cases and reported
+  2 failures, 2 errors and 9 skips: package validation hits pre-existing
+  UTF-8 BOMs in ignored verification receipts
+  `verification/ssh-conflicting-kw-network-20261206.json` and
+  `verification/supervisor-8445-recovery/windows-resume-events.json`.
+  Those unrelated evidence files and the package validator were not changed.
+
+Scope: no real inventory, credentials or target SSH used; no installed
+8445/8449/8444 alteration, no deployment, no push. The separate Stage 08
+native Ubuntu/Rocky/clean-offline qualification remains open. Upgrade the
+installed application only on separate authorization with consistent DB,
+state/cache and frontend backups, coordinated schema 0017/backend/frontend
+update, and preservation checks.
+
+## 2026-12-07 — Authorized logical topology deployment to 8445
+
+Following explicit deployment authorization, froze the verified source and
+frontend from the preceding entry with the guarded installer
+`.cache/deploy_logical_topology_8445_20261206.py`. Commands `build` and
+`preflight` passed: eight intended backend source files, exactly one new
+migration, unchanged dependency lockfiles, current verified frontend, original
+hashed assets retained. Confirmed loopback 8445 on schema
+`0016_optional_connection`, runtime DML-only privileges, and no active
+collections or pending inventory staging.
+
+`deploy` stopped only 8445 and produced a consistent compressed SQL
+backup (195,523,413 bytes) plus verified state/cache tar archives
+(cache 232,693,760 bytes); the separately held vault key matched the source
+hash and was excluded from the state archive. Installed migration
+`0017_logical_topology` initially passed, with all 48 non-version tables
+identical and three new empty scoped tables. Startup verification first
+failed an exact all-table restart comparison; the guarded downgrade restored
+the old server with no SQL restore or data loss. The `retry` baseline
+confirmed only workspace lifecycle records differed, so preserved the
+verified original full backup, added a separately protected current
+lifecycle-table SQL supplement, and reran migration. All 52 expected
+post-restart table hashes matched, but the guard then compared a one-off
+stopped-container state hash to a running-container state hash and rolled
+back again. Read-only diagnostic confirmed the serving-to-serving state and
+cache hashes matched exactly; the independent byte/mode/owner manifests
+also passed. The candidate's standalone read-only projection validated all
+69 retained project documents without changing them.
+
+Corrected the verifier to use like-for-like serving hashes, with exact stable
+table comparison and explicit lifecycle metadata handling. Command
+`backend/.venv/Scripts/python.exe .cache/deploy_logical_topology_8445_20261206.py retry2`
+**passed**: original full backup hashes reverified, fresh lifecycle
+supplement and baseline saved, migration reapplied, only 8445 recreated.
+Final `installed.json` receipt in
+`verification/logical-topology-8445-20261206/` confirms all 52 expected
+post-restart table hashes exact (no lifecycle differences), 48 original
+non-version tables retained, scoped new logical tables, original sessions,
+state/cache bytes and ownership, vault/TLS/configuration, served frontend
+hashes and other services unchanged. Read-only projection validates all
+69 retained project documents (410 physical instances, 209 logical groups
+and 39 logical transfers across those documents, including fixtures).
+No real target SSH or authenticated browser activity was initiated.
+
+8445 is HTTPS-ready and left running on `0017_logical_topology`.
+Refresh Ctrl+F5; review existing logical previews and save explicitly.
+Protected backup and rollback material retained in
+`.secrets/logical-topology-8445-20261206/`, including `retry-2/lifecycle.sql.gz`.
+Guarded `rollback` command refuses once any logical configuration is
+committed; no automatic SQL restore. Other installations remain unchanged.
+Stage 08 native/clean-offline qualification remains open.

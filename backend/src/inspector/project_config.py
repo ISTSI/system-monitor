@@ -318,13 +318,17 @@ def validate_project(config: dict[str, Any]) -> None:
     _plain_name(config["settings"]["ui"]["product_name"], "settings.ui.product_name")
     records: dict[str, dict[str, Any]] = {}
     all_ids: set[str] = set()
+    kinds = (*COLLECTIONS, "logical_processes", "logical_flows")
     count = sum(len(config[kind]) for kind in COLLECTIONS)
-    if count > MAX_ENTITIES:
+    logical_count = sum(
+        len(config.get(kind, [])) for kind in ("logical_processes", "logical_flows")
+    )
+    if count > MAX_ENTITIES or logical_count > MAX_ENTITIES:
         _fail("configuration", "entity count exceeds limit.")
-    for kind in COLLECTIONS:
+    for kind in kinds:
         ids: dict[str, Any] = {}
         names: set[str] = set()
-        for index, record in enumerate(config[kind]):
+        for index, record in enumerate(config.get(kind, [])):
             path = f"{kind}[{index}]"
             if re.fullmatch(ID_PATTERN, record["id"]) is None:
                 _fail(path + ".id", "invalid identifier.")
@@ -414,6 +418,27 @@ def validate_project(config: dict[str, Any]) -> None:
                 _linux_path(
                     pattern, field + f".member_patterns[{member_index}]", pattern=True, member=True
                 )
+    membership: set[str] = set()
+    pcs_keys: set[tuple[str, str]] = set()
+    for index, group in enumerate(config.get("logical_processes", [])):
+        path = f"logical_processes[{index}]"
+        cluster, resource = group["pcs_cluster"], group["pcs_resource"]
+        if (cluster is None) != (resource is None):
+            _fail(path, "PCS grouping requires both cluster and resource.")
+        if cluster is not None:
+            _plain_name(cluster, path + ".pcs_cluster")
+            _plain_name(resource, path + ".pcs_resource")
+            if (cluster, resource) in pcs_keys:
+                _fail(path, "duplicate PCS group in this system.")
+            pcs_keys.add((cluster, resource))
+        for pid in group["instance_ids"]:
+            reference("processes", pid, path + ".instance_ids")
+            if pid in membership:
+                _fail(path, "physical process belongs to more than one logical process.")
+            membership.add(pid)
+    for index, flow in enumerate(config.get("logical_flows", [])):
+        for field in ("source_id", "target_id"):
+            reference("logical_processes", flow[field], f"logical_flows[{index}].{field}")
     for index, flow in enumerate(config["flows"]):
         for field in ("source_process_id", "target_process_id"):
             reference("processes", flow[field], f"flows[{index}].{field}")

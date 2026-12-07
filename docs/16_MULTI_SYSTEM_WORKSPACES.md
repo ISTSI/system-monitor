@@ -1,5 +1,12 @@
 # 16 — Multiple systems and independent browser workspaces
 
+The logical topology is another perspective on a single project, not another
+system. Logical process and flow IDs and membership references are scoped by
+`project_id`; same local IDs in different projects are valid. The topology
+mode, selected logical groups and excluded physical instances belong to the
+page. Log operations expand the selected groups into the existing scoped
+physical IDs without changing an active source snapshot.
+
 ## Meaning of “instance” and terminology
 
 One deployment means one HTTPS origin, application backend, supervisor, MariaDB database and configured cache. It can contain many named system configurations. Two browser windows are two **client workspaces**, not two backend installations or MariaDB containers. The user can use the same account in both without incognito mode, different ports or logging in again merely to select another system.

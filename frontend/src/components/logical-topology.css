@@ -1,0 +1,29 @@
+.logical-topology { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 10px; }
+.logical-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.logical-toolbar label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.logical-results { display: flex; gap: 6px; flex-wrap: wrap; max-height: 120px; overflow: auto; }
+.logical-canvas { width: 100%; height: clamp(300px, 42vh, 540px); min-height: 300px; background: var(--si-canvas); border: 1px solid var(--si-border); border-radius: 8px; }
+.logical-topology:has(.logical-details) .logical-canvas { height: clamp(240px, 34vh, 420px); min-height: 240px; }
+@media (min-width: 1150px) {
+  .logical-topology:has(.logical-details) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, .48fr); align-items: start; }
+  .logical-topology:has(.logical-details) > :is(.logical-toolbar, .logical-results, .notice) { grid-column: 1 / -1; }
+  .logical-topology:has(.logical-details) .logical-canvas { height: clamp(300px, 43vh, 540px); }
+  .logical-details { max-height: clamp(300px, 43vh, 540px); min-width: 0; }
+}
+.logical-canvas .react-flow__minimap { width: 112px; height: 76px; }
+.logical-card { width: 240px; min-height: 88px; display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--si-surface); color: var(--si-text); border: 1px solid var(--si-border); border-radius: 8px; box-shadow: 0 2px 8px #0002; }
+.logical-card > div { min-width: 0; }
+.logical-card strong, .logical-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logical-card strong { font-size: 14px; }
+.logical-card small { color: var(--si-text-muted); margin-top: 3px; font-size: 12px; }
+.logical-card.selected { border: 2px solid var(--si-selection-border); background: var(--si-selection-background); }
+.logical-card.dependency-highlight { border: 2px dashed var(--si-accent); }
+.logical-card .react-flow__handle { background: var(--si-flow); }
+.logical-details { padding: 12px; }
+.logical-instance-list { max-height: 280px; overflow: auto; display: grid; gap: 6px; margin: 8px 0; }
+.logical-instance-list > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px; border-bottom: 1px solid var(--si-border); }
+.logical-instance-list label { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 6px; flex-wrap: wrap; }
+.logical-instance-list code { overflow-wrap: anywhere; }
+
+.logical-details .logical-instance-list { max-height: 180px; }
+.logical-details .history-entry { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }

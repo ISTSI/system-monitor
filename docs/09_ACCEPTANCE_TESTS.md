@@ -37,14 +37,14 @@ Performance numbers below are engineering targets on a recorded reference enviro
 
 **Exercise:** Create subsystems/servers/processes; attempt invalid cross-parent drag and explicit valid move.
 
-**Pass condition:** One server belongs to one subsystem, one process to one server; explicit moves update model and views coherently.
+**Pass condition:** One server belongs to one subsystem, one physical process instance to one server and one logical process; explicit physical moves and logical membership edits update model and views coherently.
 
 ## AT06 — Cross-subsystem flows
 **Requirements:** R07.
 
-**Exercise:** Connect two processes in different groups, label the transfer, save/reload and collapse a parent.
+**Exercise:** Connect two logical processes represented by multiple physical nodes in different subsystems, label the transfer, save/reload, then add or relocate a physical instance and switch to the physical diagram.
 
-**Pass condition:** Original directed relationship persists; any collapsed proxy does not create a new semantic edge.
+**Pass condition:** The original directed logical relationship persists, with one arrow independent of physical placement. Physical source IDs and metadata remain unchanged; additional transfers with distinct descriptions remain separately selectable, and neither view creates semantic edges merely by projecting nodes.
 
 ## AT07 — Click-through documentation
 **Requirements:** R08.
@@ -56,7 +56,7 @@ Performance numbers below are engineering targets on a recorded reference enviro
 ## AT08 — Whole-project search
 **Requirements:** R09.
 
-**Exercise:** Search name, PCS resource metadata, tags and documentation for a process hidden in another collapsed view.
+**Exercise:** Search name, PCS resource metadata, tags and documentation for a physical process hidden in another collapsed view, and search logical process and transfer names.
 
 **Pass condition:** Correct result is revealed, centred and highlighted; the search is not limited to the current canvas.
 
@@ -86,7 +86,7 @@ Performance numbers below are engineering targets on a recorded reference enviro
 
 **Exercise:** Rename a bookmarked process; attempt deleting a server with flows/active sessions.
 
-**Pass condition:** Snapshots/notes remain attributable; destructive impacts require explicit handling.
+**Pass condition:** Snapshots/notes remain attributable; destructive impacts require explicit handling. Removing a physical instance does not silently delete its logical group or transfer; the membership change is previewed.
 
 ## AT13 — Exact UTC interval
 **Requirements:** R17,R18.

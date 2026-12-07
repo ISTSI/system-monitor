@@ -1061,3 +1061,23 @@ roles, English/Polish, panel restoration, retained graph and zoom, nested
 editing dialogs, responsive layouts and two same-system pages within one
 browser context. The toggle is local presentation state, not a system or
 configuration mutation. See the latest progress entry for actual results.
+
+## Logical-process topology follow-up
+
+R05–R12, R15, R20–R21, R34, R39, R44, R48–R49, R53, R55:
+[logical topology unit tests](../backend/tests/unit/test_logical_topology.py)
+exercise deterministic, non-destructive legacy projection; exact PCS grouping;
+new-node membership without flow/geometry changes; invalid and duplicate
+references; v2 round trip; and restricted investigation snapshots. The
+[MariaDB topology integration suite](../backend/tests/integration/test_topology.py)
+adds direct cross-project logical membership and endpoint FK rejection.
+[Logical browser workflow](../frontend/e2e/logical_topology.spec.ts) checks
+both roles, flow save/reload, logical search, manual grouping/undo, historical
+and live physical-source selection, same-context independent page state,
+physical placement and both themes. The
+[300-source inventory acceptance](../frontend/e2e/inventory.spec.ts)
+asserts 99 logical groups and selection of all four sources of a replicated PCS
+resource. [Physical deletion regressions](../frontend/e2e/topology_delete.spec.ts)
+assert removal/undo of individual source membership without deleting logical
+flows. See [actual verification](../progress/STATUS.md); this does not close
+the separate offline release qualification gate.

@@ -503,7 +503,7 @@ def qualify() -> int:
             label="Shipped verified-TLS backup client authentication",
             timeout=30,
         )
-        assert metadata.splitlines()[0] == "0016_optional_connection"
+        assert metadata.splitlines()[0] == "0017_logical_topology"
         assert "projects\t1" in metadata and "users\t1" in metadata
         receipt["assertions"]["utf8_whitespace_and_options_metacharacter_passwords"] = True
         receipt["assertions"]["shipped_external_database_backup_client_verified_tls"] = True

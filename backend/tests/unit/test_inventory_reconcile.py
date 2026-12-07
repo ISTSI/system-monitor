@@ -224,6 +224,10 @@ def test_reimport_does_not_mutate_inputs_or_documentation_processes_and_layout()
     manual = copy.deepcopy(current["processes"][0])
     manual.update(id="separate-manual-process", name="Separate process")
     current["processes"].append(manual)
+    # Match committed runtime state: manually added physical instances receive a logical group.
+    from inspector.logical_topology import materialize
+
+    current = materialize(current)
     before = copy.deepcopy(current)
     normalized_before = copy.deepcopy(normalized)
     second = merge(current, normalized, hosts=hosts, processes=processes)

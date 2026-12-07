@@ -86,7 +86,7 @@ async function capture(page: Page, filename: string) {
 
 test('compact topology keeps system actions in a dismissible menu and administration in its own view', async ({ page }) => {
   await login(page, 'administrator');
-  await page.goto('/systems/demo-foundation-a/topology');
+  await page.goto('/systems/demo-foundation-a/topology?topology=physical');
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   const workspace = await page.getByTestId('workspace-id').innerText();
   const topbar = page.locator('.topbar');
@@ -207,13 +207,20 @@ test('administrator builds and edits a complete graph, preserves identity and ro
       await dialog.getByLabel('Tags (comma separated)').fill('synthetic, transaction');
     });
   }
-  await createEntity(page, 'flow', 'transfer', 'Requests', async dialog => {
-    await dialog.getByRole('combobox', { name: 'Source process', exact: true }).selectOption('ingest');
-    await dialog.getByRole('combobox', { name: 'Target process', exact: true }).selectOption('worker');
-    await dialog.getByLabel('Protocol', { exact: true }).fill('HTTPS');
-  });
+  const beforeFlow = await readTopology(page, id);
+  const sourceId = beforeFlow.config.logical_processes!.find(g => g.instance_ids.includes('ingest'))!.id;
+  const targetId = beforeFlow.config.logical_processes!.find(g => g.instance_ids.includes('worker'))!.id;
+  await systemAction(page, 'Add flow');
+  const flowDialog = page.getByRole('dialog', { name: 'Add flow', exact: true });
+  await flowDialog.getByLabel('Name', { exact: true }).fill('Requests');
+  await flowDialog.getByRole('combobox', { name: 'Source', exact: true }).selectOption(sourceId);
+  await flowDialog.getByRole('combobox', { name: 'Target', exact: true }).selectOption(targetId);
+  await flowDialog.getByLabel('Protocol', { exact: true }).fill('HTTPS');
+  await flowDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(flowDialog).not.toBeVisible();
   const initial = await readTopology(page, id);
-  expect(initial.config.flows[0]).toMatchObject({ id: 'transfer', source_process_id: 'ingest', target_process_id: 'worker' });
+  expect(initial.config.logical_flows![0]).toMatchObject({ name: 'Requests', source_id: sourceId, target_id: targetId });
+  await page.getByRole('button', { name: 'Physical topology', exact: true }).click();
   await page.getByRole('button', { name: 'Select process Ingest', exact: true }).click();
   await expect(page.locator('.safe-markdown strong')).toContainText('transaction');
   await page.getByRole('button', { name: 'Edit selected', exact: true }).click();
@@ -222,7 +229,7 @@ test('administrator builds and edits a complete graph, preserves identity and ro
   await expect(page.getByRole('dialog')).not.toBeVisible();
   let current = await readTopology(page, id);
   expect(current.config.processes.find(process => process.id === 'ingest')?.name).toBe('Renamed ingress');
-  expect(current.config.flows).toEqual(initial.config.flows);
+  expect(current.config.logical_flows).toEqual(initial.config.logical_flows);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Select process Ingest', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
@@ -233,7 +240,7 @@ test('administrator builds and edits a complete graph, preserves identity and ro
   await expect(page.getByRole('dialog')).not.toBeVisible();
   current = await readTopology(page, id);
   expect(current.config.processes.find(process => process.id === 'ingest')?.server_id).toBe('host-two');
-  expect(current.config.flows).toEqual(initial.config.flows);
+  expect(current.config.logical_flows).toEqual(initial.config.logical_flows);
   await createEntity(page, 'view', 'detail-view', 'Detail');
   await page.getByLabel('Named view', { exact: true }).selectOption('detail-view');
   await page.getByRole('button', { name: 'Collapse Processing', exact: true }).click();
@@ -267,13 +274,13 @@ test('administrator builds and edits a complete graph, preserves identity and ro
   expect(current.config.views).toEqual(downloaded.views);
   await page.reload();
   current = await readTopology(page, id);
-  expect(current.config.flows).toEqual(initial.config.flows);
+  expect(current.config.logical_flows).toEqual(initial.config.logical_flows);
   await expect(page.getByLabel('Named view')).toBeVisible();
   await capture(page, 'administrator-persisted-edited-graph');
   await page.getByRole('button', { name: 'Select process Renamed ingress', exact: true }).click();
   await page.getByRole('button', { name: 'Delete selected', exact: true }).click();
   const impact = page.getByRole('dialog', { name: 'Delete impact preview' });
-  await expect(impact).toContainText('Requests');
+  await expect(impact).not.toContainText('Requests');
   const beforeDelete = (await readTopology(page, id)).revision;
   await impact.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect((await readTopology(page, id)).revision).toBe(beforeDelete);
@@ -282,15 +289,16 @@ test('administrator builds and edits a complete graph, preserves identity and ro
   await expect(page.getByRole('dialog')).not.toBeVisible();
   current = await readTopology(page, id);
   expect(current.config.processes.map(process => process.id)).toEqual(['worker']);
-  expect(current.config.flows).toEqual([]);
+  expect(current.config.logical_flows).toEqual(initial.config.logical_flows);
+  expect(current.config.logical_processes?.find(g => g.id === sourceId)?.instance_ids).toEqual([]);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Select process Renamed ingress', exact: true })).toBeVisible();
-  expect((await readTopology(page, id)).config.flows).toEqual(initial.config.flows);
+  expect((await readTopology(page, id)).config.logical_flows).toEqual(initial.config.logical_flows);
 });
 
 test('same-account pages keep selection and search private and reject stale shared edits', async ({ page, context }) => {
   await login(page, 'administrator');
-  await page.goto('/systems/demo-foundation-a/topology');
+  await page.goto('/systems/demo-foundation-a/topology?topology=physical');
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   const duplicate = await context.newPage();
   await duplicate.goto(page.url());
@@ -311,8 +319,8 @@ test('same-account pages keep selection and search private and reject stale shar
   await expect(duplicate.getByRole('alert')).toContainText(/changed|reload/i);
   await expect(duplicate.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue('Stale draft from independent page');
   await duplicate.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.goto('/systems/demo-foundation-a/topology');
-  await duplicate.goto('/systems/demo-foundation-a/topology');
+  await page.goto('/systems/demo-foundation-a/topology?topology=physical');
+  await duplicate.goto('/systems/demo-foundation-a/topology?topology=physical');
   await expect(duplicate.getByLabel('System selector')).toHaveValue('demo-foundation-a');
   await duplicate.getByLabel('System selector').selectOption('demo-foundation-b');
   await expect(duplicate).toHaveURL(/demo-foundation-b\/topology$/);
@@ -328,7 +336,7 @@ test('Inspector safely navigates real topology in both themes without shared mut
     if (url.protocol.startsWith('http') && url.origin !== new URL(process.env.INSPECTOR_E2E_URL ?? 'https://localhost:8444').origin) external.push(url.origin);
   });
   await login(page, 'inspector');
-  await page.goto('/systems/demo-foundation-b/topology');
+  await page.goto('/systems/demo-foundation-b/topology?topology=physical');
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   const before = await readTopology(page, 'demo-foundation-b');
   expect(before.editable).toBe(false);
@@ -378,7 +386,7 @@ test('diagram drag and resize persist view geometry and preserve model parents',
   const seeded = await page.request.put(`/api/v1/projects/${id}/topology`, { headers, data: { expected_revision: 1, config } });
   expect(seeded.status()).toBe(200);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`/systems/${id}/topology`);
+  await page.goto(`/systems/${id}/topology?topology=physical`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   await page.getByRole('button', { name: 'Select subsystem Orders Gateway', exact: true }).click();
   const group = page.locator('.react-flow__node[data-id="subsystem-0"]');
@@ -590,7 +598,7 @@ test('connection root edits explain dependent paths across shared servers and pr
   const seeded = await page.request.put(`/api/v1/projects/${id}/topology`, { headers, data: { expected_revision: 1, config } });
   expect(seeded.status()).toBe(200);
   const baseline = await readTopology(page, id);
-  await page.goto(`/systems/${id}/topology`);
+  await page.goto(`/systems/${id}/topology?topology=physical`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   await page.getByRole('button', { name: `Select server ${config.servers[0].name}`, exact: true }).click();
   await page.locator('.process-details').getByRole('button', { name: 'Edit SSH connection', exact: true }).click();

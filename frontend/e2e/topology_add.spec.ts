@@ -95,12 +95,12 @@ test('frame add buttons preserve their parent, save through revisions, and sugge
   test.setTimeout(180000);
   await login(page, baseURL!, 'administrator');
   const config = await seed(page, baseURL!); const id = config.project.id;
-  await page.goto(`/systems/${id}/topology`);
+  await page.goto(`/systems/${id}/topology?topology=physical`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   const workspace = await page.getByTestId('workspace-id').innerText();
   const duplicate = await page.context().newPage();
   try {
-    await duplicate.goto(`/systems/${id}/topology`);
+    await duplicate.goto(`/systems/${id}/topology?topology=physical`);
     await expect(duplicate.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
     await expect(duplicate.getByTestId('workspace-id')).not.toHaveText(workspace);
     await duplicate.getByRole('button', { name: 'Add process to Target server', exact: true }).click();
@@ -187,7 +187,7 @@ test('frame add buttons preserve their parent, save through revisions, and sugge
 
 test('inspectors retain expand and select controls without shared frame add actions', async ({ page, baseURL }) => {
   await login(page, baseURL!, 'inspector');
-  await page.goto(`/systems/${fixture!.projects[0]}/topology`);
+  await page.goto(`/systems/${fixture!.projects[0]}/topology?topology=physical`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   await expect(page.locator('.node-add-button')).toHaveCount(0);
   const collapsed = page.getByRole('button', { name: /^Collapse / }).first();

@@ -11,6 +11,20 @@ export type PcsService = {
 // The caller supplies only the selected project's topology.
 export function pcsServices(config: Config): PcsService[] {
   const servers = new Map(config.servers.map(server => [server.id, server]));
+  if (config.logical_processes) {
+    const physical = new Map(config.processes.map(process => [process.id, process]));
+    return config.logical_processes
+      .filter(group => group.pcs_cluster !== null && group.pcs_resource !== null && group.instance_ids.length > 0)
+      .map(group => ({
+        key: JSON.stringify([config.project.id, group.id]),
+        cluster: group.pcs_cluster!,
+        resource: group.name,
+        sources: group.instance_ids.flatMap(id => {
+          const process = physical.get(id), server = process && servers.get(process.server_id);
+          return server ? [{ id, host: server.name }] : [];
+        }),
+      })).sort((a, b) => a.cluster.localeCompare(b.cluster) || a.resource.localeCompare(b.resource));
+  }
   const groups = new Map<string, PcsService>();
   for (const process of config.processes) {
     // Inspector topology intentionally omits log_source; do not depend on admin-only fields.

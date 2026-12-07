@@ -600,6 +600,51 @@ class Flow(NamedTopology, Base):
     target_process_id: Mapped[str] = mapped_column(identifier())
 
 
+class LogicalProcess(NamedTopology, Base):
+    __tablename__ = "logical_processes"
+    __table_args__ = topology_constraints("logical_processes")
+
+
+class LogicalMembership(Base):
+    __tablename__ = "logical_memberships"
+    __table_args__ = (
+        PrimaryKeyConstraint("project_id", "process_id", name="pk_logical_memberships"),
+        ForeignKeyConstraint(
+            ["project_id", "process_id"],
+            ["processes.project_id", "processes.id"],
+            name="fk_logical_membership_process",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "logical_id"],
+            ["logical_processes.project_id", "logical_processes.id"],
+            name="fk_logical_membership_group",
+        ),
+        TABLE_OPTIONS,
+    )
+    project_id: Mapped[str] = mapped_column(identifier())
+    process_id: Mapped[str] = mapped_column(identifier())
+    logical_id: Mapped[str] = mapped_column(identifier())
+
+
+class LogicalFlow(NamedTopology, Base):
+    __tablename__ = "logical_flows"
+    __table_args__ = topology_constraints(
+        "logical_flows",
+        ForeignKeyConstraint(
+            ["project_id", "source_id"],
+            ["logical_processes.project_id", "logical_processes.id"],
+            name="fk_logical_flow_source",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "target_id"],
+            ["logical_processes.project_id", "logical_processes.id"],
+            name="fk_logical_flow_target",
+        ),
+    )
+    source_id: Mapped[str] = mapped_column(identifier())
+    target_id: Mapped[str] = mapped_column(identifier())
+
+
 class SharedView(NamedTopology, Base):
     __tablename__ = "shared_views"
     __table_args__ = topology_constraints("shared_views")

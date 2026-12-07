@@ -3358,6 +3358,41 @@ export interface components {
              */
             description: string;
         };
+        /** SnapshotLogicalFlow */
+        SnapshotLogicalFlow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Source Id */
+            source_id: string;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Protocol
+             * @default
+             */
+            protocol: string;
+        };
+        /** SnapshotLogicalProcess */
+        SnapshotLogicalProcess: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Instance Ids */
+            instance_ids: string[];
+        };
         /** SnapshotNode */
         SnapshotNode: {
             /** Id */
@@ -3559,6 +3594,11 @@ export interface components {
             can_undo: boolean;
             /** Can Redo */
             can_redo: boolean;
+            /**
+             * Logical Materialized
+             * @default false
+             */
+            logical_materialized: boolean;
             /** Config */
             config: {
                 [key: string]: unknown;
@@ -3575,6 +3615,10 @@ export interface components {
             processes: components["schemas"]["SnapshotNode"][];
             /** Flows */
             flows: components["schemas"]["SnapshotFlow"][];
+            /** Logical Processes */
+            logical_processes?: components["schemas"]["SnapshotLogicalProcess"][];
+            /** Logical Flows */
+            logical_flows?: components["schemas"]["SnapshotLogicalFlow"][];
         };
         /** TraceDelta */
         TraceDelta: {

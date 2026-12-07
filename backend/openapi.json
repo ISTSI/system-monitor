@@ -10027,6 +10027,87 @@
         ],
         "title": "SnapshotFlow"
       },
+      "SnapshotLogicalFlow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 100000,
+            "title": "Description",
+            "default": ""
+          },
+          "source_id": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Source Id"
+          },
+          "target_id": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Target Id"
+          },
+          "protocol": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Protocol",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "source_id",
+          "target_id"
+        ],
+        "title": "SnapshotLogicalFlow"
+      },
+      "SnapshotLogicalProcess": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 100000,
+            "title": "Description",
+            "default": ""
+          },
+          "instance_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Instance Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "instance_ids"
+        ],
+        "title": "SnapshotLogicalProcess"
+      },
       "SnapshotNode": {
         "properties": {
           "id": {
@@ -10606,6 +10687,11 @@
             "type": "boolean",
             "title": "Can Redo"
           },
+          "logical_materialized": {
+            "type": "boolean",
+            "title": "Logical Materialized",
+            "default": false
+          },
           "config": {
             "additionalProperties": true,
             "type": "object",
@@ -10661,6 +10747,22 @@
             "type": "array",
             "maxItems": 10000,
             "title": "Flows"
+          },
+          "logical_processes": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotLogicalProcess"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Logical Processes"
+          },
+          "logical_flows": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotLogicalFlow"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Logical Flows"
           }
         },
         "additionalProperties": false,

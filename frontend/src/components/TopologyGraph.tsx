@@ -80,8 +80,8 @@ function FitMeasuredDiagram({ fitKey, measuredKey, onReady }: { fitKey: string; 
   return null;
 }
 
-export default function TopologyGraph({ config, view, editable, selection, selectedIds, highlighted, reveal, saving, onSelect, onMultiSelect, onGeometry, onCollapse, onConnect, onAddChild, onDelete }: {
-  config: Config; view: View; editable: boolean; selection: Selection | null; selectedIds: string[]; highlighted: Set<string>; reveal: number; saving: boolean;
+export default function TopologyGraph({ config, view, editable, selection, selectedIds, highlighted, reveal, saving, onSelect, onMultiSelect, onGeometry, onCollapse, onConnect, onAddChild, onDelete, showFlows = true }: {
+  showFlows?: boolean; config: Config; view: View; editable: boolean; selection: Selection | null; selectedIds: string[]; highlighted: Set<string>; reveal: number; saving: boolean;
   onSelect: (selection: Selection, additive?: boolean) => void; onMultiSelect: (ids: string[]) => void;
   onGeometry: (id: string, geometry: Partial<Geometry>, moved?: { id: string; position: { x: number; y: number } }[]) => void; onCollapse: (id: string) => void; onConnect: (source: string, target: string) => void;
   onAddChild: (parent: { kind: 'subsystem' | 'server'; id: string }) => void;
@@ -158,7 +158,7 @@ export default function TopologyGraph({ config, view, editable, selection, selec
     }
   }, [reveal]);
 
-  const edges = config.flows.filter(flow => view.flow_ids.includes(flow.id)).map(flow => ({
+  const edges = config.flows.filter(flow => showFlows && view.flow_ids.includes(flow.id)).map(flow => ({
     id: flow.id, source: processDisplayEndpoint(config, projection.lists, flow.source_process_id, 'source').nodeId, target: processDisplayEndpoint(config, projection.lists, flow.target_process_id, 'target').nodeId,
     sourceHandle: processDisplayEndpoint(config, projection.lists, flow.source_process_id, 'source').handleId, targetHandle: processDisplayEndpoint(config, projection.lists, flow.target_process_id, 'target').handleId, label: flow.name,
     hidden: hidden.has(flow.source_process_id) || hidden.has(flow.target_process_id),

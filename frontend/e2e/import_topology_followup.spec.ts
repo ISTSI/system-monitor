@@ -87,7 +87,7 @@ async function seededSystem(page: Page, origin: string, name: string) {
 }
 
 async function openSystem(page: Page, projectId: string) {
-  await page.goto(`/systems/${projectId}/topology`);
+  await page.goto(`/systems/${projectId}/topology?topology=physical`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
   await expect(page.getByRole('combobox', { name: 'Named view', exact: true })).toHaveValue(/^[0-9a-f-]{36}$/);
   await expect(page.locator('.reactflow-canvas')).toHaveAttribute('aria-busy', 'false');

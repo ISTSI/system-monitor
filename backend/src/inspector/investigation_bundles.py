@@ -169,12 +169,30 @@ class SnapshotFlow(StrictInput):
     description: str = Field(default="", max_length=100_000)
 
 
+class SnapshotLogicalProcess(StrictInput):
+    id: str = Field(max_length=128)
+    name: str = Field(max_length=256)
+    description: str = Field(default="", max_length=100_000)
+    instance_ids: list[str] = Field(max_length=200)
+
+
+class SnapshotLogicalFlow(StrictInput):
+    id: str = Field(max_length=128)
+    name: str = Field(max_length=256)
+    description: str = Field(default="", max_length=100_000)
+    source_id: str = Field(max_length=128)
+    target_id: str = Field(max_length=128)
+    protocol: str = Field(default="", max_length=512)
+
+
 class TopologySnapshot(StrictInput):
     project: SnapshotNode
     subsystems: list[SnapshotNode] = Field(max_length=5000)
     servers: list[SnapshotNode] = Field(max_length=5000)
     processes: list[SnapshotNode] = Field(max_length=200)
     flows: list[SnapshotFlow] = Field(max_length=10000)
+    logical_processes: list[SnapshotLogicalProcess] = Field(default_factory=list, max_length=200)
+    logical_flows: list[SnapshotLogicalFlow] = Field(default_factory=list, max_length=10000)
 
 
 class BundleBookmark(StrictInput):
@@ -248,6 +266,27 @@ class BundleDocument(StrictInput):
             for flow in topology.flows
         ):
             raise ValueError("Invalid flow endpoints.")
+        logical_ids: set[str] = set()
+        memberships: set[str] = set()
+        for group in topology.logical_processes:
+            valid_id(group.id)
+            if group.id in logical_ids or not group.instance_ids:
+                raise ValueError("Invalid logical process identity or membership.")
+            logical_ids.add(group.id)
+            for pid in group.instance_ids:
+                if pid not in processes or pid in memberships:
+                    raise ValueError("Invalid logical process membership.")
+                memberships.add(pid)
+        flow_ids: set[str] = set()
+        for logical_flow in topology.logical_flows:
+            valid_id(logical_flow.id)
+            if (
+                logical_flow.id in flow_ids
+                or logical_flow.source_id not in logical_ids
+                or logical_flow.target_id not in logical_ids
+            ):
+                raise ValueError("Invalid logical flow endpoints or identity.")
+            flow_ids.add(logical_flow.id)
         source_ids = {s.source_revision_id: s for s in self.sources}
         for flow in topology.flows:
             valid_id(flow.id)
@@ -563,6 +602,20 @@ def safe_topology(config: dict, selected: list[str]) -> dict:
         for f in config.get("flows", [])
         if f["source_process_id"] in selected and f["target_process_id"] in selected
     ]
+    logical_processes = [
+        {
+            **{k: copy.deepcopy(g[k]) for k in ("id", "name", "description")},
+            "instance_ids": [pid for pid in g["instance_ids"] if pid in selected],
+        }
+        for g in config.get("logical_processes", [])
+        if any(pid in selected for pid in g["instance_ids"])
+    ]
+    logical_ids = {g["id"] for g in logical_processes}
+    logical_flows = [
+        {k: copy.deepcopy(f[k]) for k in SnapshotLogicalFlow.model_fields}
+        for f in config.get("logical_flows", [])
+        if f["source_id"] in logical_ids and f["target_id"] in logical_ids
+    ]
     return dict(
         project=node(config["project"]),
         processes=[node(p) for p in processes],
@@ -572,6 +625,8 @@ def safe_topology(config: dict, selected: list[str]) -> dict:
             {key: copy.deepcopy(f[key]) for key in SnapshotFlow.model_fields if key in f}
             for f in flows
         ],
+        logical_processes=logical_processes,
+        logical_flows=logical_flows,
     )
 
 

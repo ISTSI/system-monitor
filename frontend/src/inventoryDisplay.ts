@@ -33,7 +33,7 @@ const fields: Record<string, string> = {
   server: 'Server', connection: 'Connection', name: 'Name', subsystem_id: 'Subsystem', connection_id: 'Connection',
   host: 'Host address', port: 'SSH port', username: 'SSH username', credential_ref: 'Saved SSH credentials',
   jump_connection_id: 'Jump connection', allowed_log_roots: 'Allowed log roots', server_id: 'Server',
-  pcs_resource_name: 'PCS resource name', log_source: 'Log source', active_path: 'Active log path',
+  pcs_resource_name: 'PCS resource name', logical_process: 'Logical process', log_source: 'Log source', active_path: 'Active log path',
   rotated_patterns: 'Rotated file patterns', archives: 'Archives', path_pattern: 'Archive path pattern',
   member_patterns: 'Archive member patterns', parser_id: 'Parser', encoding: 'Encoding', allow_symlink: 'Allow symlinks', tags: 'Tags',
 };

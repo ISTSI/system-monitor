@@ -1,5 +1,20 @@
 # 14 — MariaDB persistence, configuration and lifecycle
 
+Revision `0017_logical_topology`, deployed on local 8445 on 7 December 2026,
+adds three tables:
+`logical_processes`, `logical_memberships` and `logical_flows`.
+The membership primary key is `(project_id, process_id)`; both parents and
+each flow endpoint use composite project-leading foreign keys. Logical names
+and immutable IDs participate in the existing topology revision/identity
+transactions. Migration DDL does not rewrite existing physical process IDs,
+events, connections, accounts or snapshots. Existing config documents have
+a deterministic read projection until their next committed topology write.
+Downgrade refuses persisted logical configuration rather than dropping it.
+The authorized coordinated 8445 upgrade retained all 48 pre-existing
+non-version tables, sessions, state/cache, vault and TLS; the schema now has
+52 tables including Alembic. Other installations remain unchanged. See
+[deployment verification and recovery](../progress/STATUS.md).
+
 The **6 December 2026 topology full-screen update to 8445** changes only the
 active frontend index and immutable JS/CSS assets in the existing read-only web
 mount. Existing backend bytes, serving image, mount configuration and all 38

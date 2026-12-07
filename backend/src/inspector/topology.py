@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from inspector import project_config, services
+from inspector import logical_topology, project_config, services
 from inspector.domain import ID_PATTERN, Principal, ProjectContext
 from inspector.errors import DomainError
 from inspector.persistence.models import (
@@ -31,6 +31,9 @@ from inspector.persistence.models import (
     Flow,
     HistoryJob,
     HistorySource,
+    LogicalFlow,
+    LogicalMembership,
+    LogicalProcess,
     ParserProfile,
     Process,
     Project,
@@ -53,6 +56,8 @@ COLLECTIONS = {
     "processes": ("process", Process),
     "flows": ("flow", Flow),
     "views": ("view", SharedView),
+    "logical_processes": ("logical_process", LogicalProcess),
+    "logical_flows": ("logical_flow", LogicalFlow),
 }
 PREVIEW_LEASE_US = 900_000_000
 HISTORY_LIMIT = 100
@@ -127,6 +132,7 @@ class TopologyResponse(StrictInput):
     editable: bool
     can_undo: bool
     can_redo: bool
+    logical_materialized: bool = False
     config: dict[str, Any]
 
 
@@ -175,7 +181,7 @@ def indexed(config: dict) -> dict[str, tuple[str, dict]]:
     return {
         item["id"]: (kind, item)
         for collection, (kind, _model) in COLLECTIONS.items()
-        for item in config[collection]
+        for item in config.get(collection, [])
     }
 
 
@@ -186,7 +192,7 @@ def canonical_bytes(config: dict) -> bytes:
 
 
 def response(project: Project, state: TopologyState, actor: Principal) -> dict:
-    config = copy.deepcopy(state.config)
+    config = logical_topology.materialize(state.config)
     if actor.role != "administrator":
         # Explicit safe projection; full interchange is never an Inspector response.
         config = {
@@ -206,6 +212,8 @@ def response(project: Project, state: TopologyState, actor: Principal) -> dict:
             ],
             "flows": config["flows"],
             "views": config["views"],
+            "logical_processes": config["logical_processes"],
+            "logical_flows": config["logical_flows"],
         }
     editable = actor.role == "administrator" and not project.archived
     return dict(
@@ -215,6 +223,7 @@ def response(project: Project, state: TopologyState, actor: Principal) -> dict:
         editable=editable,
         can_undo=editable and bool(state.undo_stack),
         can_redo=editable and bool(state.redo_stack),
+        logical_materialized="logical_processes" in state.config,
         config=config,
     )
 
@@ -225,7 +234,17 @@ async def normalize_rows(session: AsyncSession, project_id: str, config: dict) -
     Immutable identities and snapshots are retained independently. No private or
     historical records reference these replaceable current-layout rows.
     """
-    for child_model in (ViewFlow, ViewNode, SharedView, Flow, Process, Server):
+    for child_model in (
+        ViewFlow,
+        ViewNode,
+        SharedView,
+        LogicalMembership,
+        LogicalFlow,
+        LogicalProcess,
+        Flow,
+        Process,
+        Server,
+    ):
         await session.execute(delete(child_model).where(child_model.project_id == project_id))
     await session.execute(
         update(ConnectionProfile)
@@ -235,7 +254,7 @@ async def normalize_rows(session: AsyncSession, project_id: str, config: dict) -
     for parent_model in (ParserProfile, ConnectionProfile, Subsystem):
         await session.execute(delete(parent_model).where(parent_model.project_id == project_id))
     for collection, (_kind, model) in COLLECTIONS.items():
-        for item in config[collection]:
+        for item in config.get(collection, []):
             fields: dict[str, Any] = dict(
                 project_id=project_id,
                 id=item["id"],
@@ -258,8 +277,15 @@ async def normalize_rows(session: AsyncSession, project_id: str, config: dict) -
                     source_process_id=item["source_process_id"],
                     target_process_id=item["target_process_id"],
                 )
+            elif collection == "logical_flows":
+                fields.update(source_id=item["source_id"], target_id=item["target_id"])
             session.add(model(**fields))
         await session.flush()
+    session.add_all(
+        LogicalMembership(project_id=project_id, process_id=pid, logical_id=group["id"])
+        for group in config.get("logical_processes", [])
+        for pid in group["instance_ids"]
+    )
     for item in config["connections"]:
         if item["jump_connection_id"]:
             await session.execute(
@@ -579,6 +605,10 @@ async def save(
 ) -> dict:
     if not already_validated:
         await cpu_work(lambda: project_config.validate_project(config))
+    config = await cpu_work(
+        lambda: logical_topology.prepare(config, state.config if history == "edit" else None)
+    )
+    await cpu_work(lambda: project_config.validate_project(config))
     if config["project"]["id"] != project.id:
         raise DomainError("PROJECT_MISMATCH", "Route and config project must agree.", 422)
     if history == "edit" and config["project"]["revision"] != project.revision:
@@ -718,7 +748,9 @@ def build_topology_router(transaction: Any, authenticated: Any, protected_write:
             session, actor, project_id, "topology.write", writable=True
         )
         check_revision(project, payload.expected_revision)
-        normalized_size = await cpu_work(lambda: validated_size(payload.config))
+        await cpu_work(lambda: project_config.validate_project(payload.config))
+        prepared = await cpu_work(lambda: logical_topology.prepare(payload.config, state.config))
+        normalized_size = await cpu_work(lambda: validated_size(prepared))
         if normalized_size > request.app.state.config.config_upload_bytes:
             raise DomainError(
                 "LIMIT_REACHED", "Configuration exceeds the configured upload byte limit.", 413
@@ -728,7 +760,7 @@ def build_topology_router(transaction: Any, authenticated: Any, protected_write:
             actor,
             project,
             state,
-            payload.config,
+            prepared,
             confirmed_deletions=payload.confirmed_deletions,
             reparent=payload.reparent,
             already_validated=True,
@@ -813,14 +845,24 @@ def build_topology_router(transaction: Any, authenticated: Any, protected_write:
         _actor, project, state = await context(session, actor, project_id, "topology.search")
         needle = payload.q.casefold()
         results = []
-        for collection in ("subsystems", "servers", "processes", "flows"):
+        config = await cpu_work(lambda: logical_topology.materialize(state.config))
+        for collection in (
+            "subsystems",
+            "servers",
+            "processes",
+            "logical_processes",
+            "logical_flows",
+        ):
             kind = COLLECTIONS[collection][0]
-            for item in state.config[collection]:
+            for item in config[collection]:
                 text = "\n".join(
                     [
                         item["name"],
                         item.get("description", ""),
                         item.get("pcs_resource_name") or "",
+                        item.get("pcs_resource") or "",
+                        item.get("pcs_cluster") or "",
+                        item.get("protocol") or "",
                         *item.get("tags", []),
                     ]
                 )
@@ -871,7 +913,16 @@ def build_topology_router(transaction: Any, authenticated: Any, protected_write:
             )
         value["project"]["id"] = project.id
         value["project"]["revision"] = project.revision
-        await cpu_work(lambda: project_config.validate_project(value))
+        if "logical_processes" not in value and "logical_processes" in state.config:
+            warnings.append(
+                "Legacy configuration has no logical topology; existing logical definitions are retained."
+            )
+        value = await cpu_work(lambda: logical_topology.prepare(value, state.config))
+        normalized_size = await cpu_work(lambda: validated_size(value))
+        if normalized_size > request.app.state.config.config_upload_bytes:
+            raise DomainError(
+                "LIMIT_REACHED", "Configuration exceeds the configured upload byte limit.", 413
+            )
         now = services.utc_now_us()
         await session.execute(delete(ConfigPreview).where(ConfigPreview.expires_us <= now))
         count = await session.scalar(
@@ -980,11 +1031,12 @@ def build_topology_router(transaction: Any, authenticated: Any, protected_write:
         project_id: str, actor: Actor, session: Session, format: Literal["json", "yaml"] = "json"
     ) -> dict:
         _actor, project, state = await context(session, actor, project_id, "project_config.export")
+        config = await cpu_work(lambda: logical_topology.materialize(state.config))
         content = await cpu_work(
             lambda: (
-                json.dumps(state.config, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+                json.dumps(config, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
                 if format == "json"
-                else yaml.safe_dump(state.config, allow_unicode=True, sort_keys=False)
+                else yaml.safe_dump(config, allow_unicode=True, sort_keys=False)
             )
         )
         return dict(project_id=project.id, format=format, content=content)
