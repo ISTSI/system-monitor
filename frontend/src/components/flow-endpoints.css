@@ -1,0 +1,2 @@
+.flow-endpoints { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.flow-endpoints > .flow-reverse { align-self: center; }

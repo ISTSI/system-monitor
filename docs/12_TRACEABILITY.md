@@ -1081,3 +1081,16 @@ resource. [Physical deletion regressions](../frontend/e2e/topology_delete.spec.t
 assert removal/undo of individual source membership without deleting logical
 flows. See [actual verification](../progress/STATUS.md); this does not close
 the separate offline release qualification gate.
+
+The [full-screen regression suite](../frontend/e2e/topology_fullscreen.spec.ts)
+now also covers the default logical diagram (R10, R34, R37, R49): a synthetic
+93-group/96-instance topology with a four-instance clustered service, selected
+and unselected layouts, preserved exclusions/search/viewport, nested-dialog
+Escape, full-screen mode switching and independent same-context pages. Both
+source and compiled application browser runs use a test-only synthetic API.
+
+The same suite now checks regular logical workspace sizing (R10, R34) at
+1280×720, 1866×768 and 1920×1080 with/without details, plus narrow scrolling.
+It also verifies draft-only flow reversal (R07, R11, R39), including cancel,
+double reversal, exact revision-checked write, stable ID/metadata, reversed
+rendered edge direction and Polish labels.

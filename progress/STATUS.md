@@ -6611,3 +6611,105 @@ Protected backup and rollback material retained in
 Guarded `rollback` command refuses once any logical configuration is
 committed; no automatic SQL restore. Other installations remain unchanged.
 Stage 08 native/clean-offline qualification remains open.
+
+## 2026-12-07 — logical topology full-screen correction
+
+The logical topology retained its ordinary height clamp and, when selected,
+its two-column details grid even inside the full-screen dialog. Scoped modal
+CSS in `frontend/src/components/logical-topology.css` now grows the canvas
+to the available browser space and temporarily hides the instance-details
+panel, retaining selection, excluded instances, search and viewport. In
+`SystemWorkspace.tsx`, Escape from a nested logical editing dialog no longer
+bubbles into the full-screen cancellation handler. Normal sizing and the
+physical full-screen implementation are unchanged. The full-screen browser
+fixture now includes 93 logical groups, 96 physical instances and a four-node
+clustered service; physical tests explicitly choose physical topology.
+
+Commands run in `frontend/` with portable Node 24.22.0 on PATH:
+
+- `node node_modules/@playwright/test/cli.js test -c e2e/topology_fullscreen.playwright.config.ts`:
+  first run exposed nested logical Escape and overly broad physical-details
+  test selectors (1 passed/5 failed); corrected the event guard and selectors;
+  final **6 passed**.
+- `npm.cmd test`: **40 passed**, generated API types match.
+- `npm.cmd run build`: final pass including typecheck; existing bundle-size warning.
+- `INSPECTOR_FULLSCREEN_BUILT=1` and `INSPECTOR_E2E_SERVED_ASSETS=0` with the
+  above Playwright command: **6 passed**, verified compiled app with synthetic
+  API. English/Polish, light/dark, both roles, 1280x720, 1920x1080, narrow
+  layouts, selected/unselected canvas, restored checked instances, viewport
+  identity, nested dialog, topology mode switching and same-context isolation.
+- `node node_modules/eslint/bin/eslint.js src e2e tests scripts --max-warnings 0`:
+  final pass.
+
+Visually inspected full-screen synthetic light and dark captures. No backend,
+schema or remote-host changes are required; Stage 08 remains open.
+
+**Installed on 8445:** the approved frontend-only correction used
+`backend/.venv/Scripts/python.exe .cache/deploy_logical_fullscreen_8445_20261207.py install`.
+Initial sandbox preflight failed at Docker access; approved escalated install
+passed the complete preflight and post-install guards. The two expected
+frontend source changes, both six-case browser receipts, exact installed
+backend and previous web manifest were checked. Saved previous web artifact
+in `.state/logical-fullscreen-8445-20261207/`, added immutable JS/CSS and
+atomically switched the index. Certificate-verified HTTPS readiness and served
+index/JS/CSS hashes matched, all prior non-index assets retained, all 38
+container identities/configuration hashes unchanged. No restart, SQL,
+migration, state/cache or credential work. Prior schema receipt remains
+`0017_logical_topology`. No actual authenticated installed-system test;
+compiled UI was exercised against isolated synthetic data. Receipt:
+`verification/logical-fullscreen-8445-20261207/installed.json`. Rollback uses
+the same helper with `rollback` (frontend index only). Refresh with Ctrl+F5.
+
+## 2026-12-07 — normal logical layout and reverse-flow draft
+
+The regular logical topology now occupies the available workspace height.
+The native non-modal dialog's intrinsic height is replaced by stretch sizing
+for the logical view only. A flex body stretches canvas and selected-details
+column together; instance lists use the detail column's scroll instead of a
+second 180-pixel cap. Narrow windows stack the panels; full-screen still
+hides details temporarily and restores their state. The physical view is
+unchanged. `LogicalTopology.tsx`, `logical-topology.css`, `FlowEndpoints.tsx`,
+`flow-endpoints.css` and `i18n/topology.pl.ts` implement the user-requested
+layout and **Reverse direction / Odwróć kierunek** between the logical Source
+and Target fields. Pressing it swaps only the form-local endpoint draft;
+save uses the existing revision-checked topology write, with unchanged ID,
+name, description and protocol. Cancel or Escape does not write anything.
+
+Verification from `frontend/`, portable Node 24.22.0 / npm 11.19.1:
+
+- `npm.cmd run build` — pass, including TypeScript; existing Vite bundle warning.
+- `npm.cmd test` — **40 passed**, generated API types match.
+- `node node_modules/eslint/bin/eslint.js src e2e tests scripts --max-warnings 0` — pass.
+- `node node_modules/@playwright/test/cli.js test -c e2e/topology_fullscreen.playwright.config.ts`
+  — final **10 passed**. The first run found an intrinsic-height native dialog
+  and a description locator ambiguity; corrected layout and test locator.
+- Same command with `INSPECTOR_FULLSCREEN_BUILT=1`,
+  `INSPECTOR_E2E_SERVED_ASSETS=0` — final **10 passed**. Initial compiled run
+  had 8 passes/2 failures from an absolute 650px height expectation despite
+  the real header/footer and search consuming additional space. Kept exact
+  workspace/canvas edge assertions and explicitly checked exceeding 650px
+  at 1920x1200; final pass at 1280x720, 1866x768, 1920x1080/1200 and narrow.
+  Both roles, screen modes, same-context isolation, preserved selections,
+  draft reversal/cancel/double reversal, exact save payload and updated edge
+  direction, Polish dark editor. The fixture API is synthetic, not an
+  authenticated write to the installed system.
+
+Visually inspected compiled regular logical layout and Polish reverse-flow
+editor screenshots in `frontend/test-results/topology-fullscreen/`. No backend
+change or migration required; Stage 08 remains open.
+
+**Installed on 8445:** after sandbox preflight failed at Docker access,
+approved escalated command
+`backend/.venv/Scripts/python.exe .cache/deploy_logical_layout_reverse_8445_20261207.py install`
+passed preflight and post-install checks. Verified five expected frontend
+source changes against the previous full-screen candidate, both ten-case
+browser receipts, existing backend and complete previous web manifest.
+Backed up the previous web tree under `.state/logical-layout-reverse-8445-20261207/`,
+added immutable JS/CSS, atomically switched the index. HTTPS readiness and
+served asset hashes verified with certificate trust. All 38 container
+identities/configuration hashes and every prior non-index asset retained.
+No restart, SQL, migration, credential or cache operation; prior schema
+receipt `0017_logical_topology`. No authenticated installed-system browser
+mutation performed. Public receipt:
+`verification/logical-layout-reverse-8445-20261207/installed.json`.
+Rollback: same installer with `rollback` (index only). Refresh with Ctrl+F5.

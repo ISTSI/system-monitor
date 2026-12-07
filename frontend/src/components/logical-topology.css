@@ -1,14 +1,15 @@
-.logical-topology { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 10px; }
+.topology-area:not(:modal):has(> .logical-topology) { height: auto; align-self: stretch; }
+.logical-topology { display: flex; flex-direction: column; flex: 1 0 auto; gap: 12px; min-width: 0; min-height: 0; padding: 10px; }
+.logical-topology > :is(.logical-toolbar, .logical-results, .notice) { flex-shrink: 0; }
 .logical-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .logical-toolbar label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .logical-results { display: flex; gap: 6px; flex-wrap: wrap; max-height: 120px; overflow: auto; }
-.logical-canvas { width: 100%; height: clamp(300px, 42vh, 540px); min-height: 300px; background: var(--si-canvas); border: 1px solid var(--si-border); border-radius: 8px; }
-.logical-topology:has(.logical-details) .logical-canvas { height: clamp(240px, 34vh, 420px); min-height: 240px; }
+.logical-body { display: flex; flex-direction: column; flex: 1 0 auto; gap: 12px; min-width: 0; min-height: 0; }
+.logical-canvas { flex: 1 0 300px; width: 100%; min-width: 0; min-height: 300px; background: var(--si-canvas); border: 1px solid var(--si-border); border-radius: 8px; }
 @media (min-width: 1150px) {
-  .logical-topology:has(.logical-details) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, .48fr); align-items: start; }
-  .logical-topology:has(.logical-details) > :is(.logical-toolbar, .logical-results, .notice) { grid-column: 1 / -1; }
-  .logical-topology:has(.logical-details) .logical-canvas { height: clamp(300px, 43vh, 540px); }
-  .logical-details { max-height: clamp(300px, 43vh, 540px); min-width: 0; }
+  .logical-body { flex-direction: row; flex: 1 0 240px; align-items: stretch; }
+  .logical-body > .logical-canvas { flex: 1 1 0; width: auto; min-height: 240px; }
+  .logical-body > .logical-details { flex: 0 0 32%; min-width: 290px; min-height: 0; max-height: none; resize: none; }
 }
 .logical-canvas .react-flow__minimap { width: 112px; height: 76px; }
 .logical-card { width: 240px; min-height: 88px; display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--si-surface); color: var(--si-text); border: 1px solid var(--si-border); border-radius: 8px; box-shadow: 0 2px 8px #0002; }
@@ -25,5 +26,12 @@
 .logical-instance-list label { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 6px; flex-wrap: wrap; }
 .logical-instance-list code { overflow-wrap: anywhere; }
 
-.logical-details .logical-instance-list { max-height: 180px; }
+.logical-details .logical-instance-list { max-height: none; overflow: visible; }
 .logical-details .history-entry { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+
+/* Full screen uses the same canvas without the regular details column.
+   Temporarily cover instance details just as in the physical topology; retain
+   the selected groups, instance exclusions, search and React Flow viewport. */
+.topology-area:modal .logical-body { flex-direction: column; flex: 1 0 auto; }
+.topology-area:modal .logical-body > .logical-canvas { flex: 1 0 180px; width: 100%; min-height: 180px; }
+.topology-area:modal .logical-body > .logical-details { display: none; }

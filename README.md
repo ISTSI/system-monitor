@@ -1,5 +1,17 @@
 # System Inspector — Codex implementation package
 
+**7 December 2026 regular logical layout and flow reversal — installed at https://localhost:8445:**
+the logical diagram and details now use the available workspace height even
+outside full screen. Add/Edit flow includes **Reverse direction / Odwróć kierunek**
+between the endpoints; click Save to commit. Refresh with **Ctrl+F5**.
+Frontend-only update, no service restart or migration. See [verification](progress/STATUS.md).
+
+**7 December 2026 logical full-screen fix — installed at https://localhost:8445:**
+the logical diagram now fills the browser viewport, including when a clustered
+service is selected. Exit full screen restores the details and instance
+selection. Refresh with **Ctrl+F5**. Frontend-only update; no restart or
+migration. See [verification](progress/STATUS.md).
+
 **7 December 2026 logical topology — installed at https://localhost:8445:**
 the default application diagram now documents transfers between logical
 processes independently of cluster nodes. The retained physical topology

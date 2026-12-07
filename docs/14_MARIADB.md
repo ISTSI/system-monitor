@@ -1,5 +1,17 @@
 # 14 — MariaDB persistence, configuration and lifecycle
 
+The **7 December 2026 regular logical layout/flow reversal update** on 8445
+changes only the existing frontend index and assets. Reversal uses the
+existing revision-checked logical topology write; no change to schema,
+runtime backend or existing data was needed for installation. All 38 container
+identities/configurations matched. See [verification and rollback](../progress/STATUS.md).
+
+The **7 December 2026 logical full-screen fix** on 8445 changes only the
+existing web mount's index and immutable assets. The installed backend hash,
+all 38 container identities/configurations and prior schema receipt
+`0017_logical_topology` remain unchanged. No SQL, restart or migration;
+previous web assets are retained for rollback. See [status](../progress/STATUS.md).
+
 Revision `0017_logical_topology`, deployed on local 8445 on 7 December 2026,
 adds three tables:
 `logical_processes`, `logical_memberships` and `logical_flows`.

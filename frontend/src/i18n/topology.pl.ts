@@ -188,6 +188,8 @@ export default {
   "Correlation markers (JSON)": "Znaczniki korelacji (JSON)",
   "Source process": "Proces źródłowy",
   "Target process": "Proces docelowy",
+  "Reverse direction": "Odwróć kierunek",
+  "Swap the source and target without saving.": "Zamień źródło i cel bez zapisywania zmian.",
   "This describes a possible transfer; it does not establish observed causality.": "Opisuje możliwy przepływ; nie potwierdza zaobserwowanego związku przyczynowego.",
   "Choose existing elements. Ancestors are included automatically; shared documentation and IDs stay unchanged.": "Wybierz istniejące elementy. Elementy nadrzędne zostaną dodane automatycznie; wspólna dokumentacja i identyfikatory pozostają bez zmian.",
   "Visible elements": "Widoczne elementy",

@@ -10,6 +10,9 @@ Administrators create/edit flows between logical IDs, edit group memberships
 and shared Markdown, and drag cards independently of the physical diagram.
 Inspectors can select, search, pan, zoom and inspect the same logical graph
 without editing it. Upstream/downstream selection traverses logical flows.
+In Add/Edit flow, **Reverse direction** swaps the two selected endpoints in
+the draft. Only Save commits the reversed arrow; Cancel leaves the flow
+unchanged, and name, description, protocol and stable ID are preserved.
 
 The detail panel lists configured instances and individual hosts. Users can
 choose a subset for history/live, or include downstream/upstream neighbors;
@@ -20,6 +23,12 @@ geometry. Legacy physical instance arrows are not drawn in the placement
 view. Neither view reports active PCS placement or inferred health. The
 mode and selections remain page-local; no switch starts SSH or changes
 another browser window.
+
+In the regular logical workspace, the diagram stretches to the available
+height below the toolbar. On desktop the selected-process/flow details are
+an independently scrolling column of the same height; hiding details lets
+the canvas fill the available width. Narrow layouts stack the panels and
+keep the controls reachable through ordinary scrolling.
 
 ## Visual direction: two equivalent themes
 
@@ -101,8 +110,8 @@ Left resizable pane: searchable subsystem/server/process tree and investigation 
 Support desktop sizes from 1280×720 through 1920×1080 and larger. At the smallest size, collapse side panels instead of shrinking all log columns beyond usability. At 200% zoom, primary actions and selected log text remain reachable. Native OS windows are not required.
 
 The desktop topology page fits the browser viewport. Long explorer trees scroll
-inside the explorer instead of stretching the diagram; the diagram panel is
-capped at 650 CSS pixels and Fit uses its measured canvas. Toggling panels or
+inside the explorer instead of stretching the diagram; the regular physical
+diagram panel is capped at 650 CSS pixels and Fit uses its measured canvas. Toggling panels or
 resizing a window keeps the page bounded. At narrow widths, including 200%
 browser zoom, use ordinary page scrolling with a bounded diagram and tree so
 controls and selected processes remain reachable. Layout changes belong to the
@@ -110,11 +119,17 @@ current page and do not resize another window's panels.
 
 The topology toolbar offers **Full screen** immediately after **Hide details**
 (or **Show details**) for both roles. It expands only the topology toolbar and
-interactive canvas to fill the browser window, bypassing the normal 650-pixel
-cap. Fit diagram, pan/zoom, selection and permitted editing remain available.
+interactive canvas to fill the browser window, bypassing the regular physical
+650-pixel cap and using the space previously occupied by app chrome/details.
+Fit diagram, pan/zoom, selection and permitted editing remain available.
 Click **Exit full screen** or press Escape to restore the previous layout,
 including explorer/details visibility. The existing graph remains mounted;
 this view change does not write configuration or create another workspace.
+This applies to both physical and logical diagrams. The logical canvas fills
+the space below its search/diagram toolbar rather than using the normal
+height cap or two-column detail grid. Logical group and physical-instance
+selections, including excluded instances, are preserved while details are
+temporarily hidden. Escape first dismisses any nested edit dialog.
 
 ## Topology editing
 
