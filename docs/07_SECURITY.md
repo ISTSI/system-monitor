@@ -67,6 +67,14 @@ State/cache directories are writable only by the service account. MariaDB is nev
 
 Audit authentication, trust/credential metadata changes, target approval, config commits, collection start/stop and exports using IDs, counts and safe summaries. This operational audit is not advertised as tamper-proof. A raw log export requires explicit operator action. Redacted exports include a preview and note remaining limitations; do not claim automatic anonymisation is complete. All export paths exclude secrets regardless of a redaction toggle.
 
+The optional operator-managed `INSPECTOR_OPERATION_LOG_DIR` writes two bounded,
+rotating UTF-8 text logs to a private writable host mount. Configuration
+entity changes are emitted after successful MariaDB commit, not on preview
+or rollback. SSH records include safe configured endpoint identities, reasons,
+paths, byte counts and classified outcomes, never arbitrary remote exception
+text, credentials, raw source text or search/filter values. The directory is
+server-operator-only, outside served assets, the database and source caches.
+
 Bundle import validates every member path/type/size/checksum before commit, creates a new offline investigation, and does not enable network sources, copy encrypted credentials or replace live topology without a separate explicit operation. Notes/Markdown and filenames are untrusted as well as raw logs.
 
 ## Limits and failure behaviour

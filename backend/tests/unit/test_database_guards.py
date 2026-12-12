@@ -255,3 +255,25 @@ async def test_commit_failure_is_reported_before_success_response():
         assert "synthetic failure" not in response.text
     finally:
         services.list_projects = original
+
+
+def test_physical_process_name_migration_matches_model_and_preserves_rows():
+    from inspector.persistence.models import Process
+
+    path = ROOT / "backend/migrations/versions/0018_process_server_names.py"
+    spec = importlib.util.spec_from_file_location("process_name_revision", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    output = StringIO()
+    context = MigrationContext.configure(
+        dialect_name="mysql", opts={"as_sql": True, "output_buffer": output}
+    )
+    with Operations.context(context):
+        module.upgrade()
+    assert "ALTER TABLE processes DROP INDEX uq_processes_project_name" in output.getvalue()
+    assert "UNIQUE (project_id, server_id, name_key)" in output.getvalue()
+    assert "DELETE" not in output.getvalue() and "UPDATE" not in output.getvalue()
+    unique = next(
+        item for item in Process.__table__.constraints if item.name == "uq_processes_server_name"
+    )
+    assert list(unique.columns.keys()) == ["project_id", "server_id", "name_key"]

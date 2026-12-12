@@ -69,3 +69,10 @@ dialog:has(> .inventory-wizard) { width: min(1050px, calc(100vw - 40px)); }
   .inventory-field-diff { grid-template-columns: minmax(0, 1fr); }
   .inventory-actions { bottom: -18px; }
 }
+
+.inventory-resolution-actions, .inventory-conflict-choice { padding: 12px; background: var(--si-surface); border: 1px solid var(--si-warning); border-radius: 4px; margin: 12px 0; }
+.inventory-resolution-actions h4 { margin: 0; }
+.inventory-conflict-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 8px 0; }
+.inventory-conflict-values span { color: var(--si-text-muted); font-size: 11px; }
+.inventory-conflict-choice label { max-width: 480px; }
+@media (max-width: 850px) { .inventory-conflict-values { grid-template-columns: 1fr; } }

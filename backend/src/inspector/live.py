@@ -28,6 +28,7 @@ from inspector.history import (
     format_time,
     persist_event_batch,
 )
+from inspector.operation_logs import ssh_preflight
 from inspector.persistence.models import (
     Audit,
     AuthSession,
@@ -597,9 +598,15 @@ class LiveManager:
                 server = servers[process["server_id"]]
                 connection_id = process_connections[process_id]
                 if connection_id not in snapshots:
-                    snapshots[connection_id] = await self.access.prepare_in_transaction(
-                        session, actor, project, connection_id, configuration.revision, session_hash
-                    )
+                    with ssh_preflight("live monitoring", project, connection_id):
+                        snapshots[connection_id] = await self.access.prepare_in_transaction(
+                            session,
+                            actor,
+                            project,
+                            connection_id,
+                            configuration.revision,
+                            session_hash,
+                        )
                 snapshot = snapshots[connection_id]
                 path = process["log_source"]["active_path"]
                 root = next(

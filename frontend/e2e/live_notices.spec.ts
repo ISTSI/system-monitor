@@ -132,6 +132,9 @@ async function visitLive(page: Page, reference = false) {
 
 async function chooseBoth(page: Page) {
   const choices = page.getByRole('group', { name: 'Processes to monitor', exact: true });
+  await expect(choices).toBeVisible();
+  const showAll = choices.getByRole('button', { name: 'Show all configured processes' });
+  if (await showAll.isVisible()) await showAll.click();
   for (const label of labels) await choices.getByRole('checkbox', { name: label, exact: true }).check();
 }
 
@@ -330,7 +333,8 @@ test('earlier interrupted monitors have a page-local dismissible reminder; new i
   await visitLive(page);
   const reminder = page.locator('.live-interrupted-notice');
   await expect(reminder).toContainText(reminderText);
-  await expect(reminder).toContainText(`System: Synthetic test system (${project})`);
+  await expect(reminder).toContainText("System: Synthetic test system");
+  await expect(reminder).not.toContainText(project);
   await expect(page.getByTestId('live-session-id')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Monitor', exact: true })).toBeEnabled();
   expect(transport.starts).toEqual([]); expect(transport.mutations).toEqual([]); expect(transport.sockets).toHaveLength(0);
@@ -444,6 +448,16 @@ test('source interruption and code-only stream failure retain useful notices and
   await page.getByRole('button', { name: 'Monitor selected', exact: true }).click();
   await expect(page.locator('.live-event')).toHaveCount(2);
   await expect.poll(() => transport.sockets.length).toBe(1);
+  await expect(page.getByText('Stream connected', { exact: true })).toBeVisible();
+  transport.send('counters', { counters: { received: 2, matched: 2, retained: 2 }, sources: [
+    { process_id: processIds[1], state: 'blocked', seed_status: 'seeding', error: 'SOURCE_PERMISSION_DENIED',
+      server_name: 'server-two', process_name: 'worker-two', remote_path: '/logs/denied.log' },
+  ] });
+  const sourceState = page.getByRole('list', { name: 'Live source states' });
+  await expect(sourceState).toContainText('server-two');
+  await expect(sourceState).toContainText('/logs/denied.log');
+  await expect(sourceState).toContainText('SOURCE_PERMISSION_DENIED');
+  await expect(page.locator('.history-heading')).not.toContainText(project);
   transport.send('gap', { process_id: processIds[1], reason: 'TRANSPORT_DISCONNECTED' });
   const gap = page.locator('.live-notice').filter({ hasText: 'TRANSPORT_DISCONNECTED' });
   await expect(gap).toContainText(labels[1]);

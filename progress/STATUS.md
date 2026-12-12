@@ -6713,3 +6713,1128 @@ receipt `0017_logical_topology`. No authenticated installed-system browser
 mutation performed. Public receipt:
 `verification/logical-layout-reverse-8445-20261207/installed.json`.
 Rollback: same installer with `rollback` (index only). Refresh with Ctrl+F5.
+
+## 2026-12-07 — PCS resource groups in logical topology (source)
+
+The offline PCS exporter already parsed CIB group membership for placement
+review but omitted actual group identity from process records. It now exports
+optional literal `pcs_resource_group` for each resource, including explicit
+null for standalone resources; unrelated grouping/placement rules do not
+invent membership. The safe Ansible/static JSON importer validates and
+previews it, reconciles an old dump's omitted metadata without erasing
+existing metadata, and derives the logical resource group from consistent
+exact cluster/resource replicas. Conflicting declarations warn and remain
+ungrouped. Manual `display_group` overrides are revisioned and preserved
+on reimport. Existing process IDs, flow definitions, logical membership and
+saved free-layout coordinates are unaffected by grouping.
+
+Grouped logical diagram frames and collapsible explorer sections use
+project/cluster/group identity, select all member log sources explicitly,
+and offer a page-local switch to the freely positioned diagram. Both roles
+can view/select; only Administrators can edit the manual override.
+Persistence uses existing JSON/payload fields; no new tables or migration,
+schema remains `0017_logical_topology`.
+
+Changed exporter, both current project/server-import schema copies,
+inventory parser/reconciler, logical projection and validation/safe topology
+response; frontend topology types, resource-group layout helper, explorer,
+logical and physical editors/details, inventory preview, semantic CSS and
+Polish translation. Updated PCS export guide, product/domain/import/UI/DB
+contracts, README and traceability.
+
+Executed targeted Python unit suite
+`backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_pcs_export.py
+backend/tests/unit/test_logical_topology.py backend/tests/unit/test_inventory_reconcile.py
+backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_project_config.py
+-q --tb=short`: **347 passed**. Targeted Ruff check/format and mypy (five
+changed backend modules) passed. `tools/validate_schemas.py` passed 21
+schemas (103 valid and 36 invalid fixtures). Frontend portable Node
+`npm test`: **41 passed**; lint, typecheck and build passed.
+
+Using the existing SSH-disabled disposable 8457 real FastAPI/MariaDB
+fixture and local compiled assets, Playwright
+`inventory.spec.ts logical_topology.spec.ts -g 'PCS 300-source|logical cluster flow'`
+**2 passed**. The 300-source import produced 99 logical processes and three
+resource sections, group-wide eight-source selection, manual override save
+and undo with original instance order/flows retained, and four-source history
+selection. Both-role flow case verifies grouped edges, page-independent
+layout toggles and light/dark presentation. First browser run detected a
+reordering of instance IDs when editing a logical label; corrected and reran.
+Inspected screenshots in `verification/pcs-resource-groups/`; final
+report `verification/stage-1/pcs-resource-groups-acceptance.json`.
+Stopped disposable fixture. No real inventory or target SSH, no installed
+8445/8449/8444 changes, no deployment. Older dumps must be regenerated
+from the operator's CIB snapshot and reimported into the same source to
+obtain missing group metadata. Next: separately authorized backend/frontend
+deployment if requested; Stage 08 qualification remains open.
+
+## 2026-12-07 — Authorized PCS resource-group deployment to 8445
+
+The user explicitly authorized deployment. Guarded installer
+`.cache/deploy_pcs_resource_groups_8445_20261207.py` commands `build` and
+`preflight` passed; seven backend source-file changes, identical migration
+tree, dependencies and OpenAPI, the verified frontend and retained previous
+hashed assets. Schema `0017_logical_topology`, no active collection or pending
+inventory staging. `deploy` took verified consistent state/cache archives
+and compressed SQL backup (195,945,302 bytes), separated vault recovery.
+The first attempt detected an inherited backend-only Compose method that
+did not switch the web mount; automatic guarded rollback passed without SQL
+restore or schema change. Corrected both artifact mount substitutions and
+verified that no other Compose setting changed.
+
+Command `backend/.venv/Scripts/python.exe
+.cache/deploy_pcs_resource_groups_8445_20261207.py retry` **passed**.
+Original backup hashes reverified, every stopped baseline table digest
+matched the original expected restarted state (no lifecycle differences),
+fresh lifecycle SQL supplement saved. Both verified read-only mounts
+switched and only 8445 recreated. Final receipt
+`verification/pcs-resource-groups-8445-20261207/installed.json` confirms
+exact all 52 expected post-restart tables (no lifecycle differences),
+original sessions, state/cache ownership and bytes, configuration/vault/TLS,
+other services unchanged and served HTTPS assets matching the build.
+Read-only installed projection validated 69 retained projects, 410 physical
+instances and 209 logical processes; none yet has the newly supported
+PCS resource-group metadata. Installed synthetic group parsing/replica
+conflict checks passed. No actual target SSH or real inventory reimport.
+
+8445 remains HTTPS-ready. Refresh Ctrl+F5. Regenerate the dump with the
+updated exporter and reimport in the same inventory source to obtain
+the missing metadata. Protected backups remain under
+`.secrets/pcs-resource-groups-8445-20261207/`. Guarded rollback refuses
+once new grouping metadata is committed; no migration or SQL restore
+required for artifact rollback before that point. Stage 08 remains open.
+
+## 2026-12-07 — Inventory manual-edit conflict resolution (source)
+
+The deployed importer used to report MANUAL_EDIT but offered no way to
+acknowledge a deliberate connection change. Added per-field Keep Inspector /
+Use dump choices, including independent nested server/connection fields and
+atomic process log-source definitions, plus explicit bulk choices. Choosing
+values invalidates the old preview; recalculate and review the fresh exact
+preview before commit. Unknown/duplicate/non-conflicting choices cannot
+override the revision-bound project/source/upload. Missing entities and
+validation/structural conflicts remain blocked. Kept values retain current
+and incoming observations in existing baseline JSON; identical repeat inputs
+preserve the choice, changed inputs reopen it, and explicit Use dump can
+replace it. Baseline-only changes advance the topology revision, unchanged
+reimports remain no-ops. No MariaDB migration.
+
+Changed backend inventory mapping/reconciliation/commit, inventory request
+contract, generated OpenAPI and frontend API types, inventory types/display
+and wizard/CSS/Polish translations, unit/browser tests; documentation and
+traceability updated. No actual installed system or existing source changed.
+
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_inventory_reconcile.py
+  backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_inventory_limits.py
+  backend/tests/unit/test_inventory_workers.py backend/tests/unit/test_project_config.py
+  -q --tb=short`: **305 passed**. API boundary **6 passed**; Ruff check/format
+  and targeted mypy passed. `tools/validate_schemas.py`: 21 schemas,
+  103 valid instances, 36 invalid rejected.
+- Portable frontend Node `npm test` **41 passed**; generated API check,
+  lint, typecheck/build passed. Initial duplicate Polish key detected by
+  TypeScript and removed before final build.
+- Real SSH-disabled disposable FastAPI/MariaDB fixture, local compiled
+  assets: Playwright `inventory.spec.ts -g
+  'Manual connection conflict choices|PCS 300-source|Wizard omits secrets'`
+  **3 passed**. Verified mixed port/username choices and incoming address,
+  cancellation of the old preview, no mutation before commit, persisted
+  keep acknowledgement, repeat no-op, reopened changed dump and keep-only
+  revision advancement, subsequent explicit dump choice, secret omission,
+  unassigned/stale conflict handling and PCS 300-source reimport.
+  Final report `verification/stage-1/inventory-conflict-resolution-final.json`;
+  inspected screenshots under `verification/inventory-conflict-resolution/`.
+  Stopped disposable fixture. No actual target SSH or real inventory imported.
+
+Next: separately authorized matching backend/frontend deployment to 8445
+after the current pending inventory wizard is cancelled/closed (staging must
+be clear); re-run the same source import afterwards. Schema remains
+`0017_logical_topology`; older code cannot safely reconcile a source with
+new kept-field acknowledgements without reviewed rollback handling.
+
+## 2026-12-07 — Authorized inventory conflict-resolution deployment to 8445
+
+Explicit user deployment authorization received; pending inventory staging
+and active collection checks clear. Guarded installer
+`.cache/deploy_inventory_conflict_resolution_8445_20261207.py` commands
+`build`, `preflight` and `deploy` all passed on the first attempt. Exact
+one-backend-module delta (`inventory.py`), additive OpenAPI conflict
+resolution mapping, unchanged routes, migration tree and dependencies,
+verified frontend with previous hashed assets retained. Consistent
+compressed SQL backup (196,611,048 bytes) and verified state/cache archives,
+separate vault recovery, then both read-only artifact mounts switched
+and only 8445 recreated.
+
+Final `verification/inventory-conflict-resolution-8445-20261207/installed.json`
+confirms HTTPS assets, schema still `0017_logical_topology`, exact all 52
+expected database table digests (no lifecycle differences), original
+sessions, state/cache bytes and ownership, vault/TLS/configuration and
+unrelated services unchanged. Installed read-only validation covered
+69 retained project configurations; synthetic conflict choice and repeated
+keep-value checks passed. No actual inventory was imported; no target SSH
+or authenticated real-user browser action. No migration or SQL restore.
+Backups retained under `.secrets/inventory-conflict-resolution-8445-20261207/`.
+Guarded rollback refuses after new kept-field acknowledgements are stored.
+8445 left running and HTTPS-ready; refresh Ctrl+F5 and re-run the same
+inventory source with the desired explicit conflict choices. Stage 08
+qualification remains open.
+
+
+## 2026-12-07 - Editable logical topology (source)
+
+The default grouped logical projection had disabled all dragging. Both logical
+modes now let Administrators move process cards on the invisible 8-pixel grid.
+Dragging a resource-group heading translates all its members in one save;
+frame bounds follow individual card positions. Movement never reassigns
+membership, changes flow endpoints, or writes physical diagram coordinates.
+Grouped and free positions remain independent. The first grouped drag records
+the displayed layout; subsequent moves, edits and imports preserve it. The
+existing revision-checked commit/undo/redo path handles the change. Inspectors
+and archived systems remain read-only; the grouping mode stays page-local.
+
+Changed LogicalTopology, resource-groups helper, topology types, CSS and Polish
+tooltips. Added optional bounded grouped_position {x, y} to both copies of the
+v2 project contract; unchanged MariaDB schema 0017_logical_topology, existing
+JSON payload/undo storage, no migration or new API routes. Added unit,
+Playwright and disposable MariaDB integration regressions; README, domain,
+UI/API/DB contracts and traceability updated.
+
+Verification:
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_logical_topology.py backend/tests/unit/test_project_config.py backend/tests/unit/test_inventory_reconcile.py -q --tb=short: 182 passed.
+- Targeted Ruff format/check passed; tools/validate_schemas.py passed 21
+  schemas, 103 valid and 36 rejected invalid instances.
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/integration/test_topology.py -k grouped_geometry -q -rs:
+  one skipped because SI_TEST_DISPOSABLE_MARIADB=1 opt-in is absent; no
+  real MariaDB verification of new geometry/undo performed.
+- Portable Node 24.22.0: frontend npm test 42 passed, generated API types
+  match; npm run build (includes typecheck) and npm run lint passed.
+  Existing Vite chunk-size warning only.
+- Playwright topology_fullscreen.playwright.config.ts source: initial
+  focused run 1 passed/1 failed (missing draggable header markup); fixed,
+  2 passed. Full source suite 12 passed. Initial compiled full suite
+  11 passed/1 failed (extra toolbar hint wrapped and overflowed the small
+  regular workspace); moved guidance into hover tooltips. Final source
+  focused suite 4 passed and final compiled full suite 12 passed
+  (INSPECTOR_FULLSCREEN_BUILT=1 INSPECTOR_E2E_SERVED_ASSETS=0).
+  Actual pointer drags, group translation, unchanged unrelated cards and
+  free coordinates, switch/reload exact positions, and read-only Inspector.
+  Browser uses isolated synthetic API, not installed data.
+- Visually inspected grouped drag screenshot in
+  frontend/test-results/topology-fullscreen/grouped-drag.png.
+- git diff --check passed.
+
+No deployment or real target access; installed 8445/8449/8444 unchanged.
+Next: separately authorized matching frontend/backend schema artifact
+deployment after isolated MariaDB verification. Stage 08 qualification remains
+open.
+
+
+## 2026-12-07 - Authorized editable logical topology deployment to 8445
+
+Explicit user deployment authorization received. The new real MariaDB
+regression was run with
+`backend/.venv/Scripts/python.exe .cache/verify_grouped_geometry_mariadb_20261207.py`.
+Initial sandbox Docker provisioning failed (exit 1); authorized retry
+created an isolated schema but Compose runner exited 16. Retried with
+noninteractive runner (-T) and filtered test diagnostics in a fresh isolated
+schema; **1 passed, 10 deselected**, including persisted grouped positions,
+untouched physical/free geometry and flows, stale revision rejection, undo,
+redo, a separate project and Inspector denial. Receipt:
+`verification/stage-1/grouped-geometry-mariadb.json`. Synthetic test schemas
+were retained; no actual project was edited.
+
+Guarded installer
+`backend/.venv/Scripts/python.exe .cache/deploy_editable_logical_topology_8445_20261207.py`
+commands `build`, `preflight` and `deploy` passed. Exact one-file backend
+contract change (project.schema.json), unchanged OpenAPI, dependency and
+migration trees, verified compiled frontend (12 browser cases), prior hashed
+assets retained. Active collection and inventory staging checks clear.
+Consistent compressed SQL backup (197,121,612 bytes), verified state/cache
+archives and separate protected vault recovery; only 8445 recreated.
+
+Final `verification/editable-logical-topology-8445-20261207/installed.json`
+confirms certificate-verified HTTPS assets, exact all 52 expected post-restart
+database table digests (no lifecycle differences), original sessions,
+state/cache bytes and ownership, configuration/vault/TLS and unrelated
+services unchanged. Schema remains 0017_logical_topology. Installed read-only
+projection validated 69 retained projects; in-memory grouped-position round
+trip, malformed coordinate rejection and independent free geometry passed.
+No migration, SQL restore, authenticated real-user mutation or target SSH.
+
+8445 left running and HTTPS-ready. Refresh Ctrl+F5; drag logical cards or
+resource-group headings as Administrator. Protected backups retained under
+`.secrets/editable-logical-topology-8445-20261207/`. Guarded rollback refuses
+once grouped coordinates are persisted; restoring only previous artifacts
+before that point requires no SQL restore/migration. Stage 08 native and
+clean-offline qualification remains open.
+
+
+## 2026-12-07 - Logical resource-group resizing (source)
+
+Administrators can resize each grouped frame with its bottom-right grip
+or arrow keys while the grip is focused. Grip remains usable when zoomed
+out. The pointer gesture previews the frame without moving the React Flow
+node or its member cards, and commits one revision on release. Width/height
+are bounded, shrink is clamped to containment, and other group dimensions,
+card positions, membership, flow endpoints and physical/free geometry
+remain unchanged. The first resize records existing automatic grouped
+positions to prevent other frames moving. Inspectors have no resize grip.
+
+Added optional `logical_group_sizes` to both v2 project contract copies:
+project-local visual hints keyed by exact PCS cluster/group, case-folded
+manual group, or ungrouped identity. Duplicate and malformed identities
+and invalid dimensions are rejected. Existing canonical JSON,
+safe topology projection, backup/export and history apply; legacy config
+conversion and inventory reconciliation preserve hints. No new DB tables or
+migration (0017_logical_topology). Changed LogicalTopology/resource-groups,
+topology types, CSS and Polish labels, backend schema/semantic validation,
+safe projection and legacy prepare, tests and domain/UI/API/DB contracts.
+README and traceability updated.
+
+Verification:
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_logical_topology.py backend/tests/unit/test_project_config.py backend/tests/unit/test_inventory_reconcile.py -q --tb=short`: **191 passed** after adding inventory reimport preservation.
+- Targeted Ruff format/check, mypy (topology, project_config,
+  logical_topology), tools/validate_schemas.py (21 schemas, 103 positive,
+  36 negative) passed.
+- `backend/.venv/Scripts/python.exe .cache/verify_logical_group_resize_mariadb_20261207.py`:
+  sandbox Docker provisioning exit 1; approved retry in fresh disposable
+  MariaDB schema **1 passed, 11 deselected**. Persist/reload, revision
+  conflict, undo/redo, independent project and Inspector denial. Receipt
+  `verification/stage-1/logical-group-resize-mariadb.json`.
+- Portable Node 24.22.0: npm test **43 passed**, generated API types match;
+  npm run build/typecheck and npm run lint passed; existing bundle warning.
+- Playwright topology_fullscreen.playwright.config.ts: first focused 2
+  passed/1 failed (minimum width rounding corrected). Full source run 13
+  passed, but built-in resizer emitted ResizeObserver loop notifications.
+  Replaced it with pointer-captured preview inside fixed node wrapper;
+  focused source cases passed without notifications. Final compiled suite
+  **13 passed** (INSPECTOR_FULLSCREEN_BUILT=1 INSPECTOR_E2E_SERVED_ASSETS=0);
+  final source focused group/resize cases **3 passed**. Pointer expansion,
+  shrink clamping, keyboard resize, unchanged other frame/cards, reload,
+  drag regression, Inspector read-only; synthetic API only.
+- Visually inspected compiled dark resize screenshot
+  `frontend/test-results/topology-fullscreen/grouped-resize.png`.
+- git diff --check passed.
+
+No installed system or real project changed; no target SSH. Next: separately
+authorized matching backend/frontend deployment to 8445. Stage 08
+native/clean-offline qualification remains open.
+
+
+## 2026-12-07 - Authorized logical resource-group resizing deployment to 8445
+
+Explicit user deployment authorization received. Guarded installer
+`backend/.venv/Scripts/python.exe .cache/deploy_logical_group_resize_8445_20261207.py`
+commands `build`, `preflight` and `deploy` passed. Exact four-file backend
+delta (project schema, logical topology, project config and safe topology
+projection), unchanged OpenAPI, dependencies and migration tree, verified
+13-case compiled browser receipt and isolated MariaDB regression. Previous
+hashed assets retained. Active collection and staging checks clear.
+Verified consistent compressed SQL backup (197,359,348 bytes) plus state/cache
+archives and separately protected vault recovery. Only 8445 recreated.
+
+Final receipt `verification/logical-group-resize-8445-20261207/installed.json`
+confirms certificate-verified HTTPS assets, exact all 52 expected post-restart
+table digests (no lifecycle differences), original sessions, state/cache
+bytes and ownership, configuration/vault/TLS and other services unchanged.
+Schema remains 0017_logical_topology. Installed read-only validation covered
+69 retained project configurations; in-memory group size round trip,
+invalid dimensions/duplicate identity rejection and preserved card geometry
+passed. No authenticated real-user mutation, target SSH, migration or SQL
+restore. The service remains running and HTTPS-ready.
+
+Refresh Ctrl+F5 and drag the bottom-right grip (or use arrow keys on the
+focused grip). Protected backups retained under
+`.secrets/logical-group-resize-8445-20261207/`; guarded artifact rollback
+refuses after logical_group_sizes is committed. Stage 08 native and
+clean-offline qualification remains open.
+
+## 2026-12-08 - Local 8445 laptop restart recovery
+
+User reported no access after the laptop restarted although Docker was up.
+`docker ps -a` and targeted `docker inspect` found the existing 8445 runtime
+exited (255) at 20:44:51 UTC with restart policy `no`, no OOM flag or state
+error. MariaDB stopped at the same time and restarted automatically with
+`unless-stopped`; its logs show completed InnoDB crash recovery and readiness.
+The runtime's prior logs contained no startup failure: the missing restart
+policy left the stopped runtime unavailable while the database was healthy.
+
+Recovery: `docker start system-inspector-local-runtime-stage3-1` succeeded;
+Uvicorn logged application startup complete. `docker update --restart
+unless-stopped system-inspector-local-runtime-stage3-1` succeeded. Added the
+same policy to the retained ignored
+`deploy/local-mariadb/stage3-browser.compose.local.yaml` override and documented
+recovery in `deploy/local-mariadb/README.md`. No container recreation, image
+replacement, migration, volume or credential changes, or target SSH.
+
+Verification: `docker compose --env-file deploy/local-mariadb/.env.local -f
+deploy/local-mariadb/compose.yaml -f
+deploy/local-mariadb/stage3-browser.compose.local.yaml --profile tooling config
+--quiet` passed; merged config reports `unless-stopped` for runtime and DB.
+Final inspect confirmed the same runtime container ID as the previous
+deployment receipt, running with `unless-stopped`, and MariaDB healthy.
+Native curl in the tool account rejected the locally issued TLS root; the
+verified Python HTTPS probe using the existing configured localhost certificate
+returned 200 for `/api/v1/health/live` (alive), `/api/v1/health/ready` (ready),
+`/`, and the installed JS/CSS assets. No certificate trust settings changed.
+No real-user login or additional laptop/Docker reboot performed. Stage 08
+native and clean-offline qualification remains open.
+
+## 2026-12-08 - Connection dialogs return to the originating profile list
+
+Requested correction: closing an individual connection opened from List
+connections restores Connection profiles instead of dismissing the list.
+SystemWorkspace retains its page-local manager selection while Add/Edit/Copy
+or password/test is open, renders one dialog at a time, and restores the list
+on Cancel, header Close, Escape or successful Save. Saved names/new profiles
+appear immediately. Direct element-details dialogs return to details; closing
+the list exits normally. The shared parser-list flow follows the same behavior.
+
+Changed files for this follow-up: frontend/src/components/SystemWorkspace.tsx;
+frontend/e2e/connection_navigation.spec.ts and its dedicated Playwright config;
+existing connection_copy.spec.ts, topology.spec.ts, ssh.spec.ts and
+ui_acceptance.spec.ts expectations; docs/06_UI_UX.md, docs/12_TRACEABILITY.md
+and this status. Existing unrelated working-tree changes were retained.
+
+Commands actually run and results:
+
+- `python scripts/frontend.py e2e --config=e2e/connection_navigation.playwright.config.ts`
+  - PASS, 4 cases: editor close paths, saved-list refresh, Add/Copy navigation,
+  password/test and direct-details return, same-context same-system page
+  isolation. Uses the real workspace/dialogs with test-only synthetic APIs;
+  unexpected API/external requests and browser/console errors are rejected.
+- `python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts`
+  - PASS, 13 existing topology browser regressions.
+- `python scripts/frontend.py test` - PASS, generated API type check and 43 units.
+- `python scripts/frontend.py lint` and `python scripts/frontend.py typecheck`
+  - PASS, including new and updated browser tests.
+- `python scripts/frontend.py build` - PASS; Vite reports the existing advisory
+  for a minified JavaScript chunk over 500 kB.
+- `git diff --check` - PASS (existing LF/CRLF normalization notices only).
+
+Visually inspected restored connection lists in both themes and the dark
+editor at 1280x720. Browser receipt:
+verification/connection-navigation/browser.json; screenshots:
+frontend/test-results/connection-navigation/.
+
+No blocking issue for the navigation correction. The updated real-API
+connection-copy/topology/SSH/UI suites were not executed: this verification
+used only isolated synthetic browser APIs, with no retained backend, accounts
+or target hosts accessed. Initial bare node/npm commands were unavailable on
+PATH; the repository-pinned toolchain wrapper above ran all checks.
+No deployment, migration, installed data change or target SSH. Next: review
+and separately authorize deployment if desired. The Stage 08 native and
+clean-offline qualification gate remains open.
+
+## 2026-12-08 - Persistent operator logs on local 8445
+
+User requested a host-side folder and two readable logs for configuration
+changes and SSH attempts. Added `backend/src/inspector/operation_logs.py`,
+lifespan setup in `app.py`, committed entity changes in `services.py` and
+`topology.py`, and SSH/SFTP hooks in `ssh_transport.py`, `ssh_files.py`,
+`ssh_access.py`, `source_access.py`, `history_remote.py`, `history.py`,
+`live.py`, and `live_engine.py`. Added tests in
+`backend/tests/unit/test_operation_logs.py`, `test_ssh_transport.py`,
+`test_ssh_files.py` and `backend/tests/integration/test_operation_logs.py`.
+Updated `.gitignore`, README, security/traceability, the local operator guide,
+and added `deploy/local-mariadb/operation-logs.compose.yaml`.
+
+Files are `monitor-logs/monitor-app.log` and `monitor-logs/monitor-ssh.log`;
+environment `INSPECTOR_OPERATION_LOG_DIR=/var/log/system-inspector` and a
+writable bind mount are in the retained ignored 8445 Compose override. UTC
+timestamps, escaped scalar values, 10 MiB per file with five backups. Includes
+committed per-entity add/update/remove, safe audit IDs, SSH reason, endpoint,
+attempt/outcome, SFTP plan/download and live source results. No credentials or
+source content. Logs do not backfill historical operations.
+
+Verification actually run:
+
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_operation_logs.py backend/tests/unit/test_ssh_transport.py backend/tests/unit/test_ssh_files.py -q`: 97 passed, 1 skipped (after correcting initial test-insertion indentation).
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit -q`: 1031 passed,
+  5 skipped; existing websockets deprecation warnings. Final preflight wrappers
+  also passed Ruff and `mypy src` (39 files).
+- `.cache/verify_operation_logs_mariadb.py`: 1 passed in fresh disposable
+  local MariaDB schema; real topology add/edit/remove and stale-write rejection.
+- Candidate Compose `config --quiet` and temporary offline non-root bind-mount
+  write/import test passed. Guarded read-only preflight reported zero active
+  historical/live jobs. Initial PowerShell inline Python quoting was corrected
+  by using stdin. First recreation was healthy and created files, but the
+  raw path equality guard rejected equivalent Docker Desktop host path forms;
+  restored original override and verified HTTPS readiness. Retried with
+  normalized Windows bind-source spelling, passed.
+- Final certificate-verified `/api/v1/health/ready` returned HTTP 200.
+  `monitor-app.log` contains startup records from both successful starts;
+  `monitor-ssh.log` exists, empty until first user-requested SSH operation.
+  Other containers, same image/user/restart policy, existing web, state/cache
+  and secret mounts were verified unchanged apart from new log mount and
+  logging-only staged backend. No migration, database restore, target SSH,
+  real-user authentication or frontend rebuild. Other pending source changes
+  were deliberately not deployed. Original snapshot and Compose retained under
+  `.state/operation-logs-8445-20261208/`; receipt `installed.json` there.
+
+Next: operator can retry the failing collection and inspect the SSH log.
+Stage 08 native and clean-offline qualification remains open.
+
+## 2026-12-08 - Historical collection tolerates missing selected logs
+
+The reported `SOURCE_NOT_FOUND` for one configured process previously aborted
+the entire SSH plan. `history_remote.py` now records a zero-byte failed planning
+record for that process and plans the remaining selected processes/connections.
+`history.py` persists its failure in the existing scoped HistorySource row,
+skips the unavailable download, retains the immutable selection and reports
+partial coverage (including successful empty files). All-missing selections
+still return 422; other access/trust, configuration and limit errors remain
+hard failures. No database migration is required.
+
+Changed: backend/src/inspector/history_remote.py and history.py, generated
+backend/openapi.json and frontend/src/api/schema.d.ts; HistoricalViewer.tsx,
+styles.css, investigation.pl.ts; backend unit test_ssh_files.py and integration
+test_history_ssh.py; synthetic browser history_missing_sources harness/spec and
+Playwright config; docs/05_API_AND_WEBSOCKET.md and docs/12_TRACEABILITY.md.
+The English/Polish warning lists the host, process and configured missing path
+in plan and retained job progress. Existing unrelated work was preserved.
+
+Verification actually run:
+
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_ssh_files.py -q`: 67 passed, 1 skipped, including four new real loopback SFTP planning cases.
+- `backend/.venv/Scripts/python.exe -m pytest backend/tests/unit -q`: 1035 passed, 5 skipped; existing websockets deprecation warnings.
+- `backend/.venv/Scripts/python.exe .cache/verify_missing_sources_mariadb.py`: 2 passed, 6 deselected in a fresh disposable local MariaDB schema, with real synthetic SFTP; mixed/all-missing selection, archive-only collection and retained query/coverage after reopening. Initial sandbox Docker pipe access was denied; the authorized disposable test then passed.
+- `python scripts/frontend.py e2e --config=e2e/history_missing_sources.playwright.config.ts`: 3 passed, synthetic APIs, English light/dark and Polish light. Visually inspected the light/dark and Polish screenshots under `frontend/test-results/history-missing-sources/`.
+- `python scripts/frontend.py test`: 43 passed and generated API types matched. `python scripts/frontend.py typecheck`, `lint`, `build`: passed (existing Vite chunk-size advisory).
+- Ruff check/format on changed Python modules/tests and mypy on all 39 backend source files passed. OpenAPI generation with the example configuration and frontend API regeneration passed after the initial invocation lacked the configuration path.
+
+No deployment, migration to the installed database, production host contact or
+real credential use. Full native/offline Stage 08 qualification remains open.
+Next: separately authorize installation on the local app if desired.
+
+## 2026-12-08 - Missing-log retrieval fix deployed to local 8445
+
+Following the explicit "Deploy." authorization, installed only the historical
+missing-source change. Reconstructed the prior SystemWorkspace source in a
+separate staging directory and verified its installed-source hash, excluding
+the unrelated pending connection-navigation fix. Backend differences are
+exactly history.py/history_remote.py plus the OpenAPI field; frontend differences
+are HistoricalViewer, Polish translation, shared styles and generated API type.
+No new dependencies or migrations. Retained the previous hashed web assets.
+
+Commands actually run with the scoped local deployment script:
+
+- `backend/.venv/Scripts/python.exe .cache/deploy_missing_sources_8445_20261208.py build`: passed staged TypeScript and Vite build after copying the verified existing server-import example into the staging-relative path (initial Vite build could not resolve it). Source/artifact hashes and the MariaDB regression receipt verified.
+- Same script `preflight`: passed; 8445 idle, unchanged schema, verified old served assets, protected configuration and operator log mount.
+- Same script `deploy`: passed; stopped only the 8445 application, verified state/cache archives and 198,393,384-byte compressed SQL backup, switched only its read-only backend/web mounts and restarted with the existing image/security/restart policy.
+- Final certificate-verified readiness, installed module hashes, served asset hashes, all 52 expected database table digests, original sessions, state/cache content and ownership, configuration/vault/TLS, operator log mount and identities of other services all passed. No lifecycle table differences. Schema remains `0017_logical_topology`.
+
+Evidence: `verification/missing-sources-8445-20261208/installed.json`,
+`backup.json`, `preflight.json`, `build.json` in that directory; protected
+backup and prior Compose/rollback under `.secrets/missing-sources-8445-20261208/`.
+Refresh the installed page with Ctrl+F5. No target SSH, actual-user login,
+SQL restore or migration was performed; real-target collection was not retried.
+Stage 08 native and clean-offline qualification remains open.
+
+## 2026-12-09 — remove host prefix from PCS physical process names
+
+User requested clean physical process names, e.g. hi1admfreceiver-1
+instead of mcn-<host>: hi1admfreceiver-1. The exporter now writes the
+exact PCS resource ID to name, preserving all import identity fields.
+Physical process names are casefold-unique per owning server; other
+entity kinds, including logical processes, retain project-level name
+uniqueness. Updated project validator, ORM constraint and required
+database revision. Migration 0018_process_server_names replaces only
+the process unique index in one MariaDB ALTER TABLE; no row or identity
+updates. Ordinary same-source reimport changes names in place and
+preserves logical membership/layout. No migration/deployment performed.
+
+Changed discover/export_pcs_inventory.py, backend/src/inspector/
+project_config.py, persistence/models.py, database.py, new migration
+0018_process_server_names.py; frontend SystemWorkspace.tsx and
+TopologyEditor.tsx show host context separately for search/details
+and flat flow choices. Tests in test_pcs_export.py, test_project_config.py,
+test_database_guards.py, test_topology.py and topology_fullscreen.spec.ts.
+Updated exporter/import/domain/UI/MariaDB/traceability docs and
+examples/server-import/README.md.
+
+Verification actually run:
+- ruff format and check on changed Python files: pass.
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_pcs_export.py
+  backend/tests/unit/test_project_config.py backend/tests/unit/test_inventory_reconcile.py
+  backend/tests/unit/test_inventory_parser.py backend/tests/unit/test_server_import.py
+  backend/tests/unit/test_logical_topology.py -q: 408 passed.
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_database_guards.py
+  -q: 11 passed (includes dialect SQL/model constraint).
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/integration/test_topology.py
+  -k physical_process_names_unique_per_server -q -rs: 1 skipped; explicit
+  disposable MariaDB opt-in SI_TEST_DISPOSABLE_MARIADB absent. Attempted
+  containerToolsConfig; call did not return a CLI configuration and was
+  terminated after waiting. No configured disposable database was
+  available to this turn; actual MariaDB migration not verified.
+- frontend npm run typecheck, npm test (43 passed), npm run build (existing
+  large chunk warning), focused ESLint on changed TS/TSX/spec: pass.
+- frontend npx playwright test --config e2e/topology_fullscreen.playwright.config.ts
+  -g "same physical process names" --output ../test-results/pcs-clean-names
+  --reporter list: 1 passed; inspected synthetic workspace screenshot.
+- git diff --check on changed tracked files: pass (line ending warnings).
+
+No production access, retained data changes, install or migration. Before
+using the new dump against an installed application, verify the migration
+on a fresh disposable MariaDB and obtain explicit installation authorization.
+Reimport with the same source after the update; existing manually changed
+names remain subject to the import conflict workflow. Offline release
+qualification remains unchanged.
+
+## 2026-12-09 — process-name migration installed on local HTTPS 8445
+
+Following explicit user authorization ("Deploy database migration."),
+verified and deployed only the clean physical process name changes.
+The installed schema is now 0018_process_server_names. The physical
+process unique index is (project_id, server_id, name_key). The previous
+name values remain unchanged until a reviewed same-source reimport.
+
+Additional work and actual verification:
+- Added backend/tests/migrations/verify_process_server_names_upgrade.py.
+  Initial sandboxed disposable provisioning was denied; the approved
+  local Docker invocation succeeded. The container-tools configuration
+  request did not return; used the repository's established local-only
+  guarded Docker Desktop workflow. The first disposable test lacked
+  diagnostics; the next established that 0017 -> 0018 preserved every
+  row, but downgrade failed due to the supporting FK index. Corrected
+  downgrade to restore its nonunique supporting index before dropping
+  the unique one, without weakening the duplicate-name guard.
+- .cache/verify_process_server_names_mariadb.py: final PASS on fresh
+  schemas inspector_test_names_upgrade_788d41 and
+  inspector_test_names_api_8e8938. Populated upgrade preserves all 51
+  non-version tables; safe downgrade/reupgrade before duplicate names,
+  duplicate names across servers, direct same-server uniqueness
+  rejection, and downgrade refusal with duplicates passed. Actual
+  MariaDB/API topology case: 1 passed, 12 deselected.
+  Receipt verification/stage-1/process-server-names-mariadb.json.
+- Ruff format/check on migration and migration verification script passed.
+  Database guards rerun: 11 passed.
+- .cache/deploy_process_server_names_8445_20261209.py build:
+  PASS, created isolated artifact staging; matching locked backend,
+  only 3 backend source files and new migration, only 2 frontend files.
+  Excluded the unrelated pending connection-navigation change by
+  using the preceding installed frontend as the base. Typecheck and
+  Vite build passed (existing chunk-size advisory).
+- Same guarded script preflight: PASS; verified local-only origin,
+  previous schema/index, exact retained mounts/assets, no active jobs,
+  inventory staging or live subscriptions.
+- Same guarded script deploy: PASS. Stopped only 8445, made matching
+  verified SQL/state/cache backups, compared table contents before
+  migration, replaced the scoped read-only backend/web/migrator mounts,
+  ran the separate migration service and restarted. All 51 non-version
+  table row digests were identical before restart; only the normal
+  workspaces lifecycle table differed on restart. Original login
+  sessions, state/cache bytes and ownership, configuration/vault/TLS,
+  operator-log mount, and other services were preserved. HTTPS readiness,
+  schema/index, backend image/security, current served asset hashes
+  and supervisor lock verified. 8445 left running.
+  Receipts: verification/process-server-names-8445-20261209/.
+  Protected consistent backup: .secrets/process-server-names-8445-20261209/;
+  previous artifacts/Compose retained. No SQL restore, target SSH,
+  reimport or rename of user data performed.
+
+Next: refresh 8445, generate the updated PCS dump and reimport with the
+original inventory source; review proposed name updates before commit.
+Stage 08 native/clean-offline qualification remains open.
+
+## 2026-12-09 - Compact log source selection and topology selection memory
+
+Historical and live source boxes use the shared ProcessSelection component.
+Initially only checked rows are displayed; the top-right eye button toggles
+all configured processes without changing checked IDs. Empty selections have
+an explicit hint, checkbox edits still invalidate history plans, and the
+list scrolls independently of the toggle. A new topology handoff returns
+to the compact view. Logical selected IDs, excluded physical instances and
+selected flow now live in the page-local SystemWorkspace alongside the
+existing independent physical selection. Ordinary perspective switches
+restore selection; explicit searches and placement shortcuts still select
+their requested targets. No storage, configuration writes or API changes.
+
+Changed frontend/src/components/ProcessSelection.tsx, Common.tsx,
+HistoricalViewer.tsx, LiveViewer.tsx, LogicalTopology.tsx, SystemWorkspace.tsx;
+frontend/src/styles.css and i18n/investigation.pl.ts. Expanded the synthetic
+topology_fullscreen harness/spec; adapted manual source-choice steps in
+collection_ranges, events_table, event_pins, historical, investigation,
+live, live_notices, ssh, stage7_soak, stage8_browser and ui_acceptance specs.
+Updated docs/06_UI_UX.md and docs/12_TRACEABILITY.md.
+
+Verification actually run:
+- python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts:
+  PASS, 16 cases including two new 96-process scenarios (Administrator/light,
+  Inspector/dark), selected-only handoff, toggle and checkbox changes,
+  independent physical/logical group and flow selections, same-context
+  same-system page isolation and no collection or configuration writes.
+  Initial targeted cases failed on Playwright uncheck waiting for a removed
+  row; corrected the test to click then assert disappearance and focus.
+- python scripts/frontend.py e2e --config=e2e/live_notices.playwright.config.ts:
+  PASS, 8 cases on rerun. Initial run failed two repeated helper calls because
+  the test tried to open an already expanded list; helper now checks visibility.
+- python scripts/frontend.py e2e --config=e2e/history_missing_sources.playwright.config.ts:
+  PASS, 3 cases (English/light, English/dark, Polish/light).
+- python scripts/frontend.py test: PASS, 43 units and generated API check.
+- python scripts/frontend.py typecheck: PASS.
+- python scripts/frontend.py lint: failed on pre-existing generated deployment
+  artifacts under frontend/.state; rerun with --ignore-pattern .state/**
+  PASS (application source and browser tests).
+- python scripts/frontend.py build: PASS with existing Vite large-chunk advisory.
+- git diff --check: PASS, existing line-ending warnings only.
+
+Visually inspected compact light historical and dark live source boxes,
+screenshots under frontend/test-results/topology-fullscreen/. Browser
+verification uses synthetic APIs only; real API/SFTP suites whose manual
+choice steps changed were not rerun. No backend, MariaDB or deployment
+changes; local installed app unchanged. Next: obtain separate authorization
+before installing the frontend. Stage 08 native/clean-offline qualification
+remains open.
+
+## 2026-12-09 - Name-only process search
+
+User reported gui searching in System explorer returned ldap and
+urdencoder_2_0_22 because the previous search indexed PCS metadata such
+as mc-gui in addition to names. The scoped backend search now uses only
+physical/logical process display names, with unchanged Unicode-casefold
+substring matching; non-process names and applicable metadata still match.
+The local logical diagram search follows the same process-name rule.
+The explorer placeholder explains the revised search scope. No change
+to grouping, selection, configuration, API shape or database schema.
+
+Changed backend/src/inspector/topology.py, new unit test
+backend/tests/unit/test_topology_search.py, backend/tests/integration/
+test_topology.py, frontend/src/components/SystemWorkspace.tsx and
+LogicalTopology.tsx, i18n/topology.pl.ts, e2e/topology_fullscreen.spec.ts.
+Updated R09, AT08, API/UI and traceability docs per explicit user instruction.
+
+Verification actually run:
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_topology_search.py
+  backend/tests/unit/test_logical_topology.py -q: 34 passed.
+- Ruff format/check on changed Python files: pass after specifying zip strict.
+- mypy src from backend: pass, 39 source files (initial root-directory
+  invocation could not find src).
+- Integration test_topology.py -k 'process_search_matches_names or
+  topology_crud_revisions_names_layout_and_search' -q -rs:
+  2 skipped; SI_TEST_DISPOSABLE_MARIADB=1 opt-in absent. Validated the
+  synthetic integration config and its materialized matching result directly;
+  no retained database access.
+- python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts:
+  17 passed; focused new search browser case passed twice, including screenshot
+  recipe with --output test-results/process-name-search. Visually inspected
+  only the matching GUI physical/logical results.
+- python scripts/frontend.py typecheck, lint --ignore-pattern .state/**,
+  test (43 units with API generation check), build: pass; existing Vite
+  chunk-size advisory.
+- git diff --check: pass (existing line-ending warnings).
+
+No install, migration, target access or real credentials. Both this change
+and the preceding compact process list/selection memory remain ready for
+separately authorized installation on the local application. Offline release
+qualification remains open.
+
+## 2026-12-09 - Compact process lists, selection memory and name-only search installed on 8445
+
+Following explicit "Deploy." authorization, installed only these two
+follow-ups using the previous verified 0018 backend/frontend artifacts as
+the base. The pending connection-dialog navigation change was excluded
+by applying only the three intended SystemWorkspace replacements.
+Backend delta is topology.py; nine frontend files changed/added.
+No dependency, API shape or migration changes. Retained old hashed assets.
+
+Verification and commands actually run:
+- backend/.venv/Scripts/python.exe
+  .cache/deploy_process_selection_search_8445_20261209.py build: PASS;
+  prior artifact checksums and scoped source deltas verified, staged
+  TypeScript and Vite build successful (existing chunk-size advisory).
+- Same script integration: initial sandbox Docker access failed; approved
+  local-only run PASS, two actual MariaDB/API search cases in fresh isolated
+  schema inspector_test_search_18152d81. This covers group metadata exclusion,
+  both roles, scoped search, Unicode name substring and revision behavior.
+- INSPECTOR_FULLSCREEN_BUILT=1,
+  INSPECTOR_E2E_ASSET_DIR=.state/process-selection-search-8445-20261209/dist,
+  python scripts/frontend.py e2e
+  --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'compact log process choices|process search excludes'
+  --output test-results/process-selection-search-built: PASS, 3 tests on
+  the exact staged production build using synthetic browser APIs.
+- Same guarded script preflight: PASS; local 8445 only, idle, unchanged
+  schema/index, previous assets and runtime security verified.
+- Same script deploy: PASS; stopped only 8445, verified SQL backup
+  (206,690,725 compressed bytes), state/cache archives, switched only
+  read-only application and web mounts, restarted with matching image,
+  runtime security and restart policy. No migration or database restore.
+- Final HTTPS readiness, new served asset hashes, installed topology.py
+  checksum and synthetic name-only function check passed. All 52 expected
+  table digests matched, no lifecycle table differences. Original sessions,
+  configuration/vault/TLS, state/cache content and ownership, operator log
+  mount, unchanged other containers and supervisor lock verified. Left
+  8445 running at schema 0018_process_server_names.
+
+Evidence: verification/process-selection-search-8445-20261209/
+(installed.json, backup.json, preflight.json, build.json, integration.json).
+Protected consistent recovery material under
+.secrets/process-selection-search-8445-20261209/ including rollback recipe.
+Previous source/web artifacts retained. No target SSH, actual-user login,
+or source collection. Refresh local 8445 pages with Ctrl+F5.
+Stage 08 native/clean-offline qualification remains open.
+
+## 2026-12-09 - Readable System labels and contextual source-access failures
+
+User requested removing long System IDs and identifying host/file in
+configured-source access errors. Historical/live headings, notices and copied
+labels use the display name only. Catalogue and ordinary confirmation dialogs
+use a compact ID with complete ID on hover; URLs, export data, technical
+details, immutable IDs and scope enforcement remain unchanged.
+
+RemoteFiles attaches the validated attempted path/pattern to source errors,
+including actual wildcard-matched rotated/archive files. RemoteHistory
+publishes only authorized server/process display names and attempted paths in
+the existing error.details.source_failures envelope. All-missing selection
+gives active-path entries; access denials remain hard failures. History
+retained coverage includes optional collection-time server/process names;
+the source failure warning lists host/process/path for failed retrievals and
+missing sources. Live source error snapshots include the configured file and
+snapshot names. Admin source-path checks also include the failed path.
+No raw SFTP diagnostic, credentials, remote writes, new access or migration.
+
+Changed backend errors.py, app.py, ssh_files.py, history_remote.py,
+history.py, live_engine.py, source_access.py and generated backend/openapi.json
+and frontend/src/api/schema.d.ts (only HistoricalCoverage schema changed).
+Frontend api/client.ts; components Common, HistoricalViewer,
+HistoricalProcessPanes, LiveViewer, Catalogue, BundleTransfer, ConfigTransfer,
+InvestigationTools, InvestigationPinDialog, TopologyEditor, ConnectionAccess;
+styles.css and Polish errors/investigation catalogues. Updated synthetic
+history_missing_sources and live_notices browser cases; adjusted foundation
+and connection_copy expected compact IDs. Backend unit test_ssh_files.py,
+test_live_engine.py and integration test_history_ssh.py cover safe source
+context. Updated docs/05_API_AND_WEBSOCKET.md, docs/06_UI_UX.md and
+docs/12_TRACEABILITY.md.
+
+Verification actually run:
+- Ruff format/check changed Python source/tests: pass.
+- mypy src from backend: pass (39 files).
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_ssh_files.py
+  backend/tests/unit/test_live_engine.py -q: 97 passed, 1 skipped, 1 failed.
+  The existing 200 ms operation deadline assertion failed because the Windows
+  loopback handshake timed out before the intended stalled read. Isolated rerun
+  and a baseline run with PYTHONPATH pointing at the previous installed source
+  reproduced it. The unchanged deadline test passed in the Linux runner
+  (.cache/verify_source_failure_deadline_linux.py). No timeout or test relaxed.
+  New test_blocked_live_source_status_identifies_safe_snapshot_host_and_file:
+  1 passed on its separate targeted run.
+- .cache/verify_source_failure_context_mariadb.py: initial sandbox Docker
+  access failed; approved local-only disposable run passed 2 actual MariaDB/
+  SFTP HTTP tests in inspector_test_srcfail_a408e8fc, covering exact denied
+  rotated file, both preview/start errors, no job creation, sanitization,
+  all-missing errors and retained coverage names. Receipt
+  verification/stage-1/source-failure-context-mariadb.json.
+- OpenAPI generated with example deployment config; frontend API generation
+  and API check pass. Only HistoricalCoverage schema differs from installed
+  API, routes unchanged.
+- python scripts/frontend.py e2e --config=e2e/history_missing_sources.playwright.config.ts:
+  6 passed (missing and post-plan permission failures, exact plan/start
+  denial diagnostics, English/Polish and both themes, no long System ID).
+  Visually inspected source-denied.png captures under frontend/test-results/
+  history-missing-sources/. Initial five-case run also passed.
+- python scripts/frontend.py e2e --config=e2e/live_notices.playwright.config.ts:
+  8 passed on rerun. Initial run 7 passed, 1 failed because synthetic status
+  arrived before initial WebSocket snapshot; corrected test to wait for
+  Stream connected then send the counters/source state frame.
+- python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts:
+  17 passed.
+- python scripts/frontend.py test: 43 units passed, API check passed;
+  typecheck, lint --ignore-pattern .state/** and build passed (existing
+  Vite chunk-size advisory). Initial typecheck caught misplaced translation
+  entries; corrected. git diff --check passed with line-ending warnings.
+- Real-API foundation and connection-copy UI suites not rerun; compact
+  labels are verified in isolated source browser tests, no real-user login.
+
+No installation or target-host access; existing 8445 retained. Next: separately
+authorize deployment if desired. Stage 08 native/clean-offline gate remains open.
+
+## 2026-12-09 - Operator logs put IDs at the end
+
+User requested human-readable fields near the front of each app and SSH log
+line. Shared _write formatter in backend/src/inspector/operation_logs.py
+stably partitions keys id/ids and *_id/*_ids to the end. Non-ID and ID
+relative order, JSON escaping, field values, omission of null fields, event
+severity, rotation and successful-commit-only app logging are unchanged.
+No existing log records rewritten. Changed unit test_operation_logs.py,
+test_ssh_files.py and integration test_operation_logs.py; updated local
+operator guide and traceability.
+
+Verification actually run:
+- Ruff format/check on changed Python files: pass.
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_operation_logs.py
+  -q: 3 passed.
+- backend/.venv/Scripts/python.exe -m pytest backend/tests/unit/test_operation_logs.py
+  backend/tests/unit/test_ssh_files.py backend/tests/unit/test_ssh_transport.py
+  -k 'operation_log or configuration_log or ssh_operator_fields or configured_log_directory'
+  -q: 5 passed, 98 deselected. Repeated with real loopback SFTP field-order
+  assertions and all passed.
+- .cache/verify_operation_log_field_order_mariadb.py:
+  sandbox Docker access initially denied; approved local-only disposable
+  run passed 1 real MariaDB commit/edit/delete/stale-write case in fresh
+  inspector_test_logorder_5d97b101; app entity and audit ordering verified.
+  Receipt verification/stage-1/operation-log-field-order-mariadb.json.
+- mypy src from backend: 39 files pass. git diff --check: pass
+  (existing line-ending warnings).
+No frontend, persistence, API or infrastructure changes; no deployment
+or target-host access. Prior compact labels/source diagnostic update also
+remains ready for separately authorized installation. Offline release
+qualification remains open.
+
+## 2026-12-09 - Contextual source errors, compact System labels and log ordering installed on 8445
+
+Following explicit "Deploy." authorization, installed only the two pending
+follow-ups (compact System IDs/source error context and IDs-last operator
+logs) from the previous verified process-selection-search installation.
+Eight backend modules; 16 frontend files and additive optional
+HistoricalCoverage snapshot name fields. Unrelated pending connection
+navigation fix excluded. No migration, API route or dependency changes.
+Existing log files and old hashed web assets retained.
+
+Verification actually run:
+- backend/.venv/Scripts/python.exe
+  .cache/deploy_source_context_log_order_8445_20261209.py build: PASS;
+  all previous artifact hashes and intended deltas verified; staged locked
+  TypeScript/Vite build passed (existing large-chunk advisory).
+  Both actual disposable MariaDB integration receipts checked.
+- Added historical-access error production-build test to
+  frontend/e2e/topology_fullscreen.spec.ts; typecheck passed.
+  INSPECTOR_FULLSCREEN_BUILT=1,
+  INSPECTOR_E2E_ASSET_DIR=.state/source-context-log-order-8445-20261209/dist,
+  python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'compact log process choices|process search excludes|historical source access error'
+  --output test-results/source-context-log-order-built: 4 passed on exact
+  staged assets with synthetic APIs.
+- Same guarded deployment script preflight: PASS; local 8445 idle,
+  previous served assets, schema/index, runtime security, protected mounts
+  and supervisor lock verified.
+- Same script deploy: PASS. Stopped only 8445, verified state/cache archives
+  and 206,731,546-byte compressed SQL backup; switched read-only backend
+  and web mounts and restarted. No migration, restore or other-service changes.
+- Final HTTPS readiness, all 8 changed module hashes, installed in-memory
+  log ordering checks for both operator loggers, new served asset hashes,
+  all stable database table digests, original sessions and configuration,
+  vault/TLS, state/cache content and ownership, operator log mount,
+  supervisor lock and other service identities passed. Only normal workspace
+  lifecycle table differed from expected restart state (52 tables total).
+  Schema remains 0018_process_server_names; 8445 left running.
+
+Receipts verification/source-context-log-order-8445-20261209/ (build,
+preflight, backup, installed JSON). Protected consistent backup and rollback
+recipe under .secrets/source-context-log-order-8445-20261209/. No existing
+operator log lines rewritten, target SSH, real-user login or collection.
+Refresh with Ctrl+F5. Stage 08 native/clean-offline qualification remains open.
+
+## 2026-12-09 - Minimize personal investigation workspace and jump to log review
+
+User requested the personal workspace collapsed when gathering logs and
+direct access to the log review after collection. InvestigationTools now
+uses a native details/summary disclosure, closed by default and reset when
+a new collection is accepted. Explicit open/close preserves mounted draft
+notes, correlation, pins, bookmarks and bundle tools. HistoricalViewer
+performs a single review-panel scroll after the newly started collection
+completes/partially completes and its initial result query renders.
+Failed/cancelled captures, ordinary retained reopens, user queries and
+pagination do not auto-jump. Hidden history views and active manually
+opened tools/modals do not interrupt the user's work. Removed the
+remaining long system ID from the historical results summary (name only,
+ID on hover), consistent with the preceding user request.
+
+Changed frontend/src/components/HistoricalViewer.tsx, InvestigationTools.tsx,
+SystemWorkspace.tsx; styles.css, i18n/investigation.pl.ts. Expanded
+history_missing_sources harness/spec to exercise collection navigation,
+immediate and polled completion, disclosure and scroll. Added explicit
+expandInvestigationTools test helper in e2e/ui.ts; adapted collection_ranges,
+event_pins, investigation, stage8_browser and ui_acceptance specs to open
+the tools when needed. Updated docs/06_UI_UX.md and docs/12_TRACEABILITY.md.
+Existing unrelated changes retained.
+
+Verification actually run:
+- python scripts/frontend.py e2e --config=e2e/history_missing_sources.playwright.config.ts:
+  7 passed final (both themes, English/Polish, completed/partial immediate
+  and polled responses, collapsed defaults and re-collection, exactly one
+  automatic scroll into the result viewport, keyboard toggles, preserved
+  drafts and independent same-context pages, existing denied-source errors).
+  Earlier 6/7-case iterations also passed. Visually inspected final
+  automatic-log-review.png screenshots in both themes at 1280x720.
+- python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts:
+  18 passed.
+- python scripts/frontend.py test: 43 units and generated API check pass.
+- python scripts/frontend.py typecheck, lint --ignore-pattern .state/**,
+  build: pass (existing Vite chunk-size advisory). git diff --check pass,
+  existing line-ending warning only.
+- Real-API investigation/pin/range/release/acceptance browser suites not
+  rerun: these changes were verified using the full real UI with isolated
+  synthetic APIs; no retained backend or real-user session accessed.
+
+Frontend-only; no API/persistence/backend changes, no deployment or target
+SSH. Next: separately authorize installation if desired. Stage 08 native
+and clean-offline qualification remains open.
+
+## 2026-12-09 - Direct log review installed on local 8445
+
+Following explicit "Deploy." authorization, installed the five-file
+frontend-only disclosure and automatic review update. Staged from
+previous verified source-context-log-order installation, applying only
+the history visibility prop to SystemWorkspace (pending unrelated
+connection-navigation fix excluded). Backend/migrations unchanged.
+
+Verification and commands actually run:
+- backend/.venv/Scripts/python.exe
+  .cache/deploy_investigation_review_8445_20261209.py build: PASS; verified
+  previous backend/web/source manifests, scoped source delta, staged
+  TypeScript/Vite build (existing chunk-size advisory).
+- Added production-route collection review case to topology_fullscreen.spec.ts;
+  typecheck passed. INSPECTOR_FULLSCREEN_BUILT=1,
+  INSPECTOR_E2E_ASSET_DIR=.state/investigation-review-8445-20261209/dist,
+  python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'compact log process choices|process search excludes|historical source access error|new collection minimizes'
+  --output test-results/investigation-review-built: 5 passed with synthetic
+  APIs on the exact staged production assets, including real app routing,
+  one automatic jump, minimized workspace and name-only result summary.
+- Same script preflight: PASS; previous served artifact hashes, loopback
+  TLS, runtime image/security and read-only mounts verified.
+- Same script install: PASS; retained old index and hashed assets, copied
+  new immutable assets, atomically replaced index, certificate-verified
+  HTTPS readiness and actual served hash checks passed. All 38 container
+  identities/configuration/start times unchanged. No restart, no SQL,
+  migration, data/cache/configuration change, real login or target SSH.
+  Schema remains 0018_process_server_names from verified previous receipt.
+
+Receipts verification/investigation-review-8445-20261209/; rollback
+web/index and manifest retained under .state/investigation-review-8445-20261209/.
+Refresh existing 8445 browser pages with Ctrl+F5. Stage 08 native and
+clean-offline qualification remains open.
+
+## 2026-12-09 - Logical-only alphabetical flow endpoints
+
+User requested Add flow lists logical architecture rather than physical
+instances and sorts alphabetically. FlowEndpoints accepts only typed
+logical processes and sorts a copy of the option list by locale-aware,
+case-insensitive display name, with natural numeric suffixes and stable
+tie-breakers. Each configured logical ID appears once regardless of member
+hosts; source/target selections keep the original IDs. The Add/Edit flow
+dialog explicitly labels logical choices and explains the distinction.
+Both System menu and logical toolbar route to the same logical editor.
+Removed the obsolete physical flow form/case from TopologyEditor and
+narrowed its caller type, while retaining physical interchange structures,
+legacy flow references and existing data. No configuration reordering.
+
+Changed frontend/src/components/FlowEndpoints.tsx, LogicalTopology.tsx,
+TopologyEditor.tsx, SystemWorkspace.tsx and i18n/topology.pl.ts;
+frontend/e2e/topology_fullscreen.spec.ts; docs/06_UI_UX.md and
+docs/12_TRACEABILITY.md.
+
+Verification actually run:
+- python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'flow endpoint lists': 1 passed. Reversed logical list with unsorted
+  names, 96 physical sources and a four-instance group; both dropdowns
+  match the exact logical alphabetic order from either topology, no
+  physical IDs, one option for replicated group, Cancel no write and
+  actual logical-only save payload with unchanged original arrays.
+- Full same browser config: 20 passed, including reverse direction,
+  Polish/dark dialog, both roles, topology and review regressions.
+  Visually inspected logical-flow-endpoints.png under
+  frontend/test-results/topology-fullscreen/.
+- python scripts/frontend.py typecheck: pass after removing dead physical
+  flow save branch and narrowing the selection callback.
+- python scripts/frontend.py test: 43 units plus API check passed;
+  lint --ignore-pattern .state/** and build passed (existing Vite
+  large-chunk advisory). git diff --check passed, line-ending warnings.
+- Real API topology suite not rerun: frontend-only test used synthetic
+  scoped APIs and unchanged backend save contract; no actual-user session
+  or target host accessed.
+
+No backend or data change, no deployment. Next: separately authorize
+installation if desired; Stage 08 native/clean-offline gate remains open.
+
+## 2026-12-09 - Logical alphabetical flow endpoints installed on local 8445
+
+Following explicit "Deploy." authorization, installed only the five-file
+frontend flow picker change, retaining the previously installed direct
+log-review update and excluding the pending unrelated connection
+navigation fix. No backend or database changes.
+
+Verification actually run:
+- backend/.venv/Scripts/python.exe
+  .cache/deploy_logical_flow_endpoints_8445_20261209.py build: PASS;
+  verified prior frontend-only receipt/assets, backend hashes, exact
+  frontend source delta and staged TypeScript/Vite build (existing
+  large-chunk advisory).
+- INSPECTOR_FULLSCREEN_BUILT=1,
+  INSPECTOR_E2E_ASSET_DIR=.state/logical-flow-endpoints-8445-20261209/dist,
+  python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'flow endpoint lists|reverse logical flow endpoints|Polish flow editor|new collection minimizes|process search excludes'
+  --output test-results/logical-flow-endpoints-built: 5 passed using
+  exact staged production assets and scoped synthetic APIs.
+- Same script preflight: PASS; prior served assets, HTTPS readiness,
+  loopback runtime and read-only artifact mounts verified.
+- Same script install: PASS; atomic index switch with retained old
+  immutable assets and rollback index, certificate-verified new served
+  hashes/readiness; all 38 container identities/configuration/start
+  times unchanged. No migration, SQL, restart, real-user login or
+  remote target access. Schema 0018_process_server_names unchanged.
+
+Receipts: verification/logical-flow-endpoints-8445-20261209/.
+Rollback web/index and manifest retained in .state/logical-flow-endpoints-8445-20261209/.
+Refresh with Ctrl+F5. Stage 08 native/clean-offline qualification remains open.
+
+## 2026-12-09 - Alphabetical logical process membership checklist
+
+User requested alphabetic ordering in Add logical process. The shared
+Add/Edit logical process form sorts a copied physical-process list by
+case-insensitive locale-aware name with natural numeric suffixes, then
+host for equal names and stable ID tie-breaker. Host labels remain
+visible, selection stays by immutable process ID. Saving preserves
+existing member order and appends newly checked members in configuration
+order, not visual order; the process/config arrays are not reordered.
+
+Changed frontend/src/components/LogicalTopology.tsx,
+frontend/e2e/topology_fullscreen.spec.ts, docs/06_UI_UX.md and
+docs/12_TRACEABILITY.md.
+
+Verification actually run:
+- python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'membership checklist': 1 passed (96 reversed-order sources, repeated
+  names on different hosts, numeric order, Add/Edit, Cancel, checked IDs,
+  actual save payload membership and original process array order).
+  Visually inspected alphabetical-instance-list.png.
+- Same e2e config -g 'membership checklist|flow endpoint lists|logical full screen|grouped cards|resize logical resource frames|reverse logical flow endpoints':
+  8 passed.
+- python scripts/frontend.py typecheck, test (43 units and generated API
+  check), lint --ignore-pattern .state/** and build: all passed (existing
+  Vite chunk-size advisory). git diff --check passed.
+- Real-API integration not rerun: UI-only change, synthetic scoped
+  browser API verifies actual save payload and existing backend contract
+  unchanged. No real-user session or target contact.
+
+No backend, data or deployment changes. Next: separate installation
+authorization if desired. Stage 08 native/clean-offline gate remains open.
+
+## 2026-12-09 - Alphabetical logical membership checklist installed on 8445
+
+Following explicit "Deploy." authorization, installed only the one-file
+LogicalTopology.tsx checklist follow-up from the prior verified logical
+flow endpoint build. Pending connection-dialog navigation change excluded.
+
+Verification actually run:
+- backend/.venv/Scripts/python.exe
+  .cache/deploy_logical_membership_order_8445_20261209.py build: PASS;
+  previous web/backend/source manifest, exact scope and staged TypeScript/
+  Vite build verified (existing chunk-size advisory).
+- INSPECTOR_FULLSCREEN_BUILT=1,
+  INSPECTOR_E2E_ASSET_DIR=.state/logical-membership-order-8445-20261209/dist,
+  python scripts/frontend.py e2e --config=e2e/topology_fullscreen.playwright.config.ts
+  -g 'membership checklist|flow endpoint lists|reverse logical flow endpoints|grouped cards|resize logical resource frames'
+  --output test-results/logical-membership-order-built: 5 passed on exact
+  staged production assets with scoped synthetic APIs.
+- Same script preflight and install: PASS; previous asset hashes and
+  loopback runtime verified, new hashed assets retained alongside old
+  assets and atomic index switch. Certificate-verified served asset
+  hashes/readiness, all 38 container identities/configuration/start times
+  unchanged. No restart, migration, SQL, target SSH or real login.
+  Schema remains 0018_process_server_names.
+
+Receipts verification/logical-membership-order-8445-20261209/.
+Previous index and rollback manifest retained in
+.state/logical-membership-order-8445-20261209/. Refresh Ctrl+F5.
+Stage 08 native/clean-offline qualification remains open.

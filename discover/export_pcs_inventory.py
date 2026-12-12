@@ -895,6 +895,13 @@ def convert(
     cluster = identifier(manifest["cluster_id"])
     tag = identifier("pcs-cluster-" + cluster)
     node_names, resources, groups, config = docker_inventory(xml)
+    # Group identity comes from the CIB, not placement defaults or resource names.
+    resource_groups = {}
+    for group_name, members in groups.items():
+        for resource_id in members:
+            if resource_id in resource_groups:
+                raise ExportError("Ambiguous PCS resource group membership.")
+            resource_groups[resource_id] = group_name
     resolver = PlacementResolver(config, node_names)
     dedicated = dedicated_log_mounts(resources, log_root) if not strict else {}
     evidence = collect_review_evidence(
@@ -1141,12 +1148,13 @@ def convert(
                 raise ExportError("Process display name too long.")
             for name in sorted(eligible):
                 alias = aliases[name]
-                process_name = f"{alias}: {rid}"
+                process_name = rid
                 hostvars[alias]["inspector_processes"].append(
                     {
                         "id": rid,
                         "name": process_name,
                         "pcs_resource_name": rid,
+                        "pcs_resource_group": resource_groups.get(rid),
                         "log_source": {
                             "active_path": active,
                             "parser_id": parser_id,

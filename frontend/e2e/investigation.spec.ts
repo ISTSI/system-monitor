@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expectHistoricalContentFilters, fillHistoricalFilters, serveBuiltAssets, setAppearance, setHistoricalCollectionRange, setHistoricalFilters, submitSignIn } from './ui';
+import { expandInvestigationTools, expectHistoricalContentFilters, fillHistoricalFilters, serveBuiltAssets, setAppearance, setHistoricalCollectionRange, setHistoricalFilters, submitSignIn } from './ui';
 import type { components } from '../src/api/schema';
 import type { BundlePreview, Trace } from '../src/investigation';
 
@@ -47,6 +47,7 @@ async function login(page: Page, role: 'administrator' | 'inspector') {
 async function collect(page: Page) {
   await page.goto(`/systems/${systemA}/logs`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const processes = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox'); expect(await processes.count()).toBe(5);
   for (const process of await processes.all()) await process.check();
   await setHistoricalCollectionRange(page, { from, to });
@@ -55,6 +56,7 @@ async function collect(page: Page) {
   expect((await creation).status()).toBe(202);
   await expect(page.getByTestId('collection-state')).toHaveText('completed', { timeout: 30000 });
   await expect(page.getByTestId('match-count')).toHaveText(`${expected.length} matches`);
+  await expandInvestigationTools(page);
   await expect(page.getByRole('button', { name: 'Save investigation workspace', exact: true })).toBeEnabled();
   return await page.getByTestId('investigation-id').innerText();
 }
@@ -122,6 +124,7 @@ for (const role of ['inspector', 'administrator'] as const) test(`${role} follow
     await expectSplitMatches(duplicate, literal.items.length);
     await expectHistoricalContentFilters(duplicate, ['REQ-0042']);
     await expect(duplicate.getByLabel('Result layout', { exact: true })).toHaveValue('split');
+    await expandInvestigationTools(duplicate);
     await expect(duplicate.getByLabel('Private investigation notes', { exact: true })).toHaveValue('secret-operator-note: observed cross-process handoff');
     expect(await duplicate.getByTestId('workspace-id').innerText()).not.toBe(await page.getByTestId('workspace-id').innerText());
     const draft = await fillHistoricalFilters(duplicate, { filter: { include: ['only this duplicated page'], exclude: [], include_mode: 'all', case_sensitive: true }, per_process_filters: {} });
@@ -165,6 +168,7 @@ for (const role of ['inspector', 'administrator'] as const) test(`${role} follow
   const countConnections = (request: { method: () => string; url: () => string }) => { if (request.method() === 'POST' && /\/(collections|live-sessions|connection-tests)(?:\/|$)/.test(new URL(request.url()).pathname)) connectionRequests += 1; };
   page.on('request', countConnections);
   try {
+    await expandInvestigationTools(page);
     await page.getByRole('button', { name: 'Import offline bundle', exact: true }).click();
     const importing = page.getByRole('dialog', { name: 'Preview offline investigation import', exact: true });
     await importing.getByLabel('Investigation bundle ZIP', { exact: true }).setInputFiles(filename);
@@ -178,7 +182,7 @@ for (const role of ['inspector', 'administrator'] as const) test(`${role} follow
     expect(offlineEvents.project_id).toBe(systemB);
     expect(offlineEvents.items.every(event => event.project_id === systemB)).toBe(true);
     expect(preview.document.origin.project_id).toBe(systemA);
-    await expect(page.getByRole('heading', { name: 'Private offline investigation', exact: true })).toBeVisible();
+    await expect(page.locator('.investigation-disclosure > summary')).toContainText('Private offline investigation'); await expandInvestigationTools(page);
     await expect(page.getByText('Offline bundle | no SSH', { exact: true })).toBeVisible();
     await expectSplitMatches(page, literal.items.length);
     const importedProcesses = page.getByRole('group', { name: 'Imported process snapshots', exact: true });
@@ -207,7 +211,7 @@ for (const role of ['inspector', 'administrator'] as const) test(`${role} follow
     await page.getByRole('button', { name: 'Find chronological trace', exact: true }).click();
     await expect(page.getByTestId('trace-count')).toHaveText(`${exact.items.length} trace matches`);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Private offline investigation', exact: true })).toBeVisible();
+    await expect(page.locator('.investigation-disclosure > summary')).toContainText('Private offline investigation'); await expandInvestigationTools(page);
     await expectSplitMatches(page, literal.items.length);
     await expect(page.getByLabel('Investigation title', { exact: true })).toHaveValue('Offline private follow-up');
     await expect(page.getByLabel('Private investigation notes', { exact: true })).toHaveValue('Follow-up after disconnected import');
@@ -223,6 +227,7 @@ for (const role of ['inspector', 'administrator'] as const) test(`${role} follow
   } finally { page.off('request', countConnections); }
   expect((await page.request.get(`/api/v1/projects/${systemB}/investigations/${investigation}/workspace`)).status()).toBe(404);
   await page.goto(`/systems/${systemA}/investigations/${investigation}`);
+  await expandInvestigationTools(page);
   await expect(page.getByLabel('Pin captured sources against expiry', { exact: true })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Expire captured source cache', exact: true })).toBeDisabled();
   await page.getByLabel('Pin captured sources against expiry', { exact: true }).uncheck();
@@ -261,6 +266,7 @@ test('dependency neighbours follow configured direction and unsafe bundle is rej
   await page.getByRole('button', { name: 'Inspect highlighted neighbours', exact: true }).click();
   const selected = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox', { checked: true });
   await expect(selected).toHaveCount(5);
+  await expandInvestigationTools(page);
   await page.getByRole('button', { name: 'Import offline bundle', exact: true }).click();
   const importing = page.getByRole('dialog', { name: 'Preview offline investigation import', exact: true });
   await importing.getByLabel('Investigation bundle ZIP', { exact: true }).setInputFiles({ name: 'corrupted.zip', mimeType: 'application/zip', buffer: Buffer.from('not a ZIP; ../unsafe') });
@@ -290,6 +296,7 @@ test('a delayed bookmark response cannot replace the investigation opened later 
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await page.getByLabel('Open your retained collection', { exact: true }).selectOption(second);
     await expect(page.getByTestId('investigation-id')).toHaveText(second);
+    await expandInvestigationTools(page);
     await expect(page.getByRole('button', { name: 'Save investigation workspace', exact: true })).toBeEnabled();
     await page.getByLabel('Investigation title', { exact: true }).fill('Second capture stays selected');
     const completed = page.waitForResponse(response => response.url().endsWith(`/investigations/${first}/bookmarks`) && response.request().method() === 'POST');

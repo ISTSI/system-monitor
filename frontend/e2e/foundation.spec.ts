@@ -450,7 +450,8 @@ test('Administrator creates and edits two colliding system names through real fo
     expect(firstId).not.toBe(secondId);
     await editSystemDetails(page, firstId);
     const edit = page.getByRole('dialog', { name: 'Edit system details', exact: true });
-    await expect(edit.locator('.target-system code')).toHaveText(firstId);
+    await expect(edit.locator('.target-system code')).toHaveAttribute('title', firstId);
+    await expect(edit.locator('.target-system code')).toHaveText(firstId.length > 12 ? firstId.slice(0, 8) + '…' : firstId);
     await edit.getByRole('textbox', { name: 'Description', exact: true }).fill(editedA);
     await edit.getByRole('button', { name: 'Save system details', exact: true }).click();
     await expect(edit).toHaveCount(0);

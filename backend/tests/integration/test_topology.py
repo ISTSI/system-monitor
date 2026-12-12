@@ -104,6 +104,51 @@ async def test_topology_crud_revisions_names_layout_and_search_are_scoped(founda
         assert [item.name for item in history] == ["ingest-instance-a", "Straße renamed process"]
 
 
+async def test_process_search_matches_names_not_pcs_group_metadata(foundation):
+    path = f"/api/v1/projects/{foundation.project_a}"
+    value = config_for(foundation.project_a)
+    for server in value["servers"]:
+        server["tags"] = ["pcs-cluster-synthetic"]
+    for process, name in zip(
+        value["processes"][:3], ["ldap", "urdencoder_2_0_22", "gui"], strict=True
+    ):
+        process.update(
+            name=name,
+            pcs_resource_name=name,
+            pcs_resource_group="mc-gui",
+            description="GUI group documentation",
+            tags=["gui-tag"],
+        )
+    async with foundation.client(foundation.database.administrator) as admin:
+        saved = await admin.put(path + "/topology", json={"expected_revision": 1, "config": value})
+        assert saved.status_code == 200, saved.text
+        groups = saved.json()["config"]["logical_processes"]
+        assert {
+            group["name"] for group in groups if group.get("pcs_resource_group") == "mc-gui"
+        } == {
+            "ldap",
+            "urdencoder_2_0_22",
+            "gui",
+        }
+        await seed(admin, foundation.project_b)
+    for account in (foundation.database.administrator, foundation.alice):
+        async with foundation.client(account) as client:
+            found = await client.post(path + "/search", json={"q": "gUI"})
+            assert found.status_code == 200
+            assert [(item["kind"], item["name"]) for item in found.json()["results"]] == [
+                ("process", "gui"),
+                ("logical_process", "gui"),
+            ]
+            group = await client.post(path + "/search", json={"q": "mc-gui"})
+            assert group.status_code == 200
+            assert group.json()["results"] == []
+            other = await client.post(
+                f"/api/v1/projects/{foundation.project_b}/search", json={"q": "gui"}
+            )
+            assert other.status_code == 200
+            assert other.json()["results"] == []
+
+
 async def test_inspector_safe_projection_and_direct_forbidden_mutations(foundation):
     async with foundation.client(foundation.database.administrator) as admin:
         current = await seed(admin, foundation.project_a)
@@ -577,3 +622,121 @@ async def test_concurrent_revision_checked_writes_have_one_winner_and_reject_int
         )
         assert overflow.status_code == 422
         assert (await client.get(path)).json()["revision"] == 3
+
+
+async def test_grouped_geometry_revision_scope_and_history(foundation):
+    path = f"/api/v1/projects/{foundation.project_a}/topology"
+    async with foundation.client(foundation.database.administrator) as admin:
+        original = await seed(admin, foundation.project_a)
+        other = await seed(admin, foundation.project_b)
+        edited = copy.deepcopy(original["config"])
+        group = edited["logical_processes"][0]
+        group["grouped_position"] = {"x": -80, "y": 400}
+        saved = await admin.put(path, json={"expected_revision": 2, "config": edited})
+        assert saved.status_code == 200, saved.text
+        actual = (await admin.get(path)).json()
+        assert actual["config"]["logical_processes"] == edited["logical_processes"]
+        assert actual["config"]["logical_flows"] == original["config"]["logical_flows"]
+        assert actual["config"]["views"] == original["config"]["views"]
+        stale = await admin.put(path, json={"expected_revision": 2, "config": edited})
+        assert stale.status_code == 409
+        undone = await admin.post(path + "/undo", json={"expected_revision": 3})
+        assert undone.status_code == 200
+        assert (
+            undone.json()["config"]["logical_processes"] == original["config"]["logical_processes"]
+        )
+        redone = await admin.post(path + "/redo", json={"expected_revision": 4})
+        assert redone.status_code == 200
+        assert redone.json()["config"]["logical_processes"] == edited["logical_processes"]
+        assert (
+            await admin.get(f"/api/v1/projects/{foundation.project_b}/topology")
+        ).json() == other
+    async with foundation.client(foundation.alice) as inspector:
+        assert (await inspector.get(path)).json()["config"]["logical_processes"] == edited[
+            "logical_processes"
+        ]
+        assert (
+            await inspector.put(path, json={"expected_revision": 5, "config": edited})
+        ).status_code == 403
+
+
+async def test_logical_group_resize_revision_and_history(foundation):
+    path = f"/api/v1/projects/{foundation.project_a}/topology"
+    async with foundation.client(foundation.database.administrator) as admin:
+        original = await seed(admin, foundation.project_a)
+        other = await seed(admin, foundation.project_b)
+        edited = copy.deepcopy(original["config"])
+        edited["logical_group_sizes"] = [
+            {"kind": "ungrouped", "cluster": None, "name": None, "width": 920, "height": 480}
+        ]
+        saved = await admin.put(path, json={"expected_revision": 2, "config": edited})
+        assert saved.status_code == 200, saved.text
+        actual = (await admin.get(path)).json()
+        assert actual["config"]["logical_group_sizes"] == edited["logical_group_sizes"]
+        for field in ("logical_processes", "logical_flows", "views", "processes"):
+            assert actual["config"][field] == original["config"][field]
+        assert (
+            await admin.put(path, json={"expected_revision": 2, "config": edited})
+        ).status_code == 409
+        undone = await admin.post(path + "/undo", json={"expected_revision": 3})
+        assert undone.status_code == 200
+        assert "logical_group_sizes" not in undone.json()["config"]
+        redone = await admin.post(path + "/redo", json={"expected_revision": 4})
+        assert redone.status_code == 200
+        assert redone.json()["config"]["logical_group_sizes"] == edited["logical_group_sizes"]
+        assert (
+            await admin.get(f"/api/v1/projects/{foundation.project_b}/topology")
+        ).json() == other
+    async with foundation.client(foundation.alice) as inspector:
+        assert (await inspector.get(path)).json()["config"]["logical_group_sizes"] == edited[
+            "logical_group_sizes"
+        ]
+        assert (
+            await inspector.put(path, json={"expected_revision": 5, "config": edited})
+        ).status_code == 403
+
+
+async def test_physical_process_names_unique_per_server_and_preserve_identity(foundation):
+    project = foundation.project_a
+    route = f"/api/v1/projects/{project}/topology"
+    async with foundation.client(foundation.database.administrator) as client:
+        current = await seed(client, project)
+        edited = copy.deepcopy(current["config"])
+        indexed = {p["id"]: p for p in edited["processes"]}
+        indexed["p-ingest-a"]["name"] = "Shared service"
+        indexed["p-parser-a"]["name"] = "Shared service"
+        result = await client.put(
+            route, json={"expected_revision": current["revision"], "config": edited}
+        )
+        assert result.status_code == 200, result.text
+        committed = result.json()
+        assert {
+            p["id"] for p in committed["config"]["processes"] if p["name"] == "Shared service"
+        } == {"p-ingest-a", "p-parser-a"}
+        assert committed["config"]["logical_processes"] == current["config"]["logical_processes"]
+        invalid = copy.deepcopy(committed["config"])
+        next(p for p in invalid["processes"] if p["id"] == "p-router-a")["name"] = "SHARED SERVICE"
+        failure = await client.put(
+            route, json={"expected_revision": committed["revision"], "config": invalid}
+        )
+        assert failure.status_code == 422, failure.text
+    async with foundation.database.sessions() as session:
+        with pytest.raises(IntegrityError):
+            await session.execute(
+                update(Process)
+                .where(Process.project_id == project, Process.id == "p-router-a")
+                .values(
+                    name="SHARED SERVICE", name_key=hashlib.sha256(b"shared service").hexdigest()
+                )
+            )
+            await session.commit()
+        await session.rollback()
+        rows = (
+            await session.scalars(
+                select(Process).where(
+                    Process.project_id == project, Process.name == "Shared service"
+                )
+            )
+        ).all()
+        assert {row.id for row in rows} == {"p-ingest-a", "p-parser-a"}
+        assert len({row.server_id for row in rows}) == 2

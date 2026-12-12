@@ -99,11 +99,42 @@ In System Inspector as Administrator:
    group as a server tag, map the parser references, and preview/commit.
    Configure the approved log-read connections, credentials and verified
    SSH host keys for every included node via the ordinary access workflow.
-4. Open **PCS logical services** on the topology page. Each entry is
-   scoped to the selected System, cluster tag and exact PCS resource
-   name. It lists its configured physical sources by host. Select
-   **Inspect service on all configured nodes** for history or
-   **Monitor service on all configured nodes** for live collection.
+4. Open **Logical topology**. Each logical process is scoped to the
+   selected System, cluster tag and exact PCS resource name. Its configured
+   physical sources are listed by host. The exporter also writes
+   `pcs_resource_group` for each resource from its actual CIB parent group,
+   independently of any placement defaults. The grouped logical diagram and
+   explorer show these resource groups. The **Select resource group** control
+   selects all their logical members; history/live expand to physical sources
+   subject to the existing limits.
+
+For example, the canonical `inspector_processes` record for each eligible
+node can contain:
+
+```json
+{
+  "id": "lipswriter-imsmob-2",
+  "name": "node-a: lipswriter-imsmob-2",
+  "pcs_resource_name": "lipswriter-imsmob-2",
+  "pcs_resource_group": "mc-store-2",
+  "log_source": {
+    "active_path": "/var/log/mc/lipswriter-imsmob-2.log",
+    "parser_id": "parser-review",
+    "encoding": "utf-8",
+    "rotated_patterns": [],
+    "archives": [],
+    "allow_symlink": false
+  }
+}
+```
+
+An explicit null group describes a standalone PCS resource. Earlier dumps
+without the field cannot establish the group from the resource name alone;
+regenerate the canonical dump from the operator-provided CIB and reimport
+into the **same inventory source**. This adds the metadata without replacing
+existing instance IDs or flows. Administrators may set a manual display group
+or explicitly leave a logical process ungrouped; reimport retains that
+choice. PCS group membership does not create a data-transfer relationship.
 
 The physical topology, event/source IDs, original log positions, per-node
 coverage, parser/approval checks and existing physical-source limits
@@ -377,3 +408,16 @@ jq '._meta.hostvars |= with_entries(.value.inspector_log_roots = ["/var/log/mc"]
 Use a new output filename and inspect the proposal in the normal
 Administrator import preview. This requires the updated application
 source; the older deployed importer does not understand the extension.
+
+### Physical process names
+
+The PCS exporter uses the exact resource ID as the physical process display
+name on every configured node. No host alias is prepended. Names are unique
+within the owning server (Unicode casefold); other servers may have the same
+name. The host is still recorded separately. Reuse the original inventory
+source, unchanged cluster/host/resource IDs, and preview the reimport to
+rename previously exported prefixed instances without replacing them.
+Existing manual names follow normal conflict reconciliation. Historical
+event/name snapshots are never rewritten. The new application schema
+`0018_process_server_names` is required before importing duplicate physical
+names; earlier installed builds may reject them.

@@ -30,6 +30,7 @@ from inspector import auth, services, ssh_transport
 from inspector.config import Config
 from inspector.domain import Principal, ProjectContext
 from inspector.errors import DomainError
+from inspector.operation_logs import ssh_preflight, ssh_scope
 from inspector.persistence.models import (
     Audit,
     AuthSession,
@@ -540,13 +541,18 @@ class SSHAccess:
                     ) from None
 
         async def perform() -> dict[str, Any]:
-            if inspect:
-                return await ssh_transport.inspect_key(
+            with ssh_scope(
+                "check key" if inspect else "test connection",
+                project_id=project_id,
+                connection_id=connection_id,
+            ):
+                if inspect:
+                    return await ssh_transport.inspect_key(
+                        before.target, before.jump, allow_loopback=self.config.ssh_allow_loopback
+                    )
+                return await ssh_transport.test_connection(
                     before.target, before.jump, allow_loopback=self.config.ssh_allow_loopback
                 )
-            return await ssh_transport.test_connection(
-                before.target, before.jump, allow_loopback=self.config.ssh_allow_loopback
-            )
 
         network = asyncio.create_task(perform())
         watch = asyncio.create_task(watch_access())
@@ -573,12 +579,15 @@ class SSHAccess:
         inspect: bool,
     ) -> dict[str, Any]:
         action = "host_trust.manage" if inspect else "connection.test"
-        async with self.sessions.begin() as session:
-            actor = await self._actor(session, actor, action, session_hash)
-            before = await self._snapshot(
-                session, actor, project_id, connection_id, revision, inspect=inspect
-            )
-        self._reserve(actor)
+        with ssh_preflight(
+            "check key" if inspect else "test connection", project_id, connection_id
+        ):
+            async with self.sessions.begin() as session:
+                actor = await self._actor(session, actor, action, session_hash)
+                before = await self._snapshot(
+                    session, actor, project_id, connection_id, revision, inspect=inspect
+                )
+            self._reserve(actor)
         result: dict[str, Any] | None = None
         failure: DomainError | None = None
         try:

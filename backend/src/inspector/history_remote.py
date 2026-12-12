@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from inspector.domain import Principal, server_connection_id
 from inspector.errors import DomainError
+from inspector.operation_logs import ssh_preflight
 
 
 class RemoteHistory:
@@ -58,6 +59,15 @@ class RemoteHistory:
         if not set(selection) <= processes.keys():
             raise DomainError("NOT_FOUND", "Resource not found.", 404)
         grouped: dict[str, list[dict]] = {}
+
+        def source_failure(process: dict, path: str) -> dict[str, str]:
+            server = servers[process["server_id"]]
+            return {
+                "host": server.get("name", server["id"]),
+                "process": process.get("name", process["id"]),
+                "path": path,
+            }
+
         for process_id in selection:
             process = processes[process_id]
             connection_id = server_connection_id(servers[process["server_id"]])
@@ -74,9 +84,10 @@ class RemoteHistory:
                 route_limits["max_estimated_bytes"] = max(1, remaining)
                 if route_limits["max_candidates"] < 1:
                     raise DomainError("CANDIDATE_LIMIT", "Too many historical candidates.", 413)
-                snapshot = await self.access.prepare(
-                    actor, project_id, connection_id, revision, session_hash
-                )
+                with ssh_preflight("gather logs: plan", project_id, connection_id):
+                    snapshot = await self.access.prepare(
+                        actor, project_id, connection_id, revision, session_hash
+                    )
 
                 async def operation(
                     snapshot: Any = snapshot,
@@ -90,6 +101,9 @@ class RemoteHistory:
                         open_files(
                             snapshot.target,
                             snapshot.jump,
+                            cause="gather logs: plan",
+                            project_id=project_id,
+                            connection_id=connection_id,
                             allow_loopback=self.config.ssh_allow_loopback,
                             timeout_seconds=self.config.history_limits.get(
                                 "archive_task_timeout_seconds", 120
@@ -99,7 +113,39 @@ class RemoteHistory:
                     ):
                         for process in group:
                             warning_start = len(remote.warnings)
-                            files = await remote.plan(process["log_source"], list(snapshot.roots))
+                            try:
+                                files = await remote.plan(
+                                    process["log_source"], list(snapshot.roots)
+                                )
+                            except DomainError as error:
+                                if error.code != "SOURCE_NOT_FOUND":
+                                    if error.code.startswith("SOURCE_"):
+                                        error.details["source_failures"] = [
+                                            source_failure(
+                                                process,
+                                                error.source_path
+                                                or process["log_source"]["active_path"],
+                                            )
+                                        ]
+                                    raise
+                                # Retain a failed planning record, not a downloadable
+                                # snapshot. Continue with the other configured processes.
+                                result.append(
+                                    dict(
+                                        transport="ssh",
+                                        source_revision_id=str(uuid4()),
+                                        process_id=process["id"],
+                                        connection_id=connection_id,
+                                        config_revision=revision,
+                                        access_signature=snapshot.signature,
+                                        remote_path=process["log_source"]["active_path"],
+                                        kind="plain",
+                                        estimated_bytes=0,
+                                        planning_error=error.code,
+                                        warnings=[error.code],
+                                    )
+                                )
+                                continue
                             warnings = list(remote.warnings[warning_start:])
                             for entry in files:
                                 # This ID identifies this immutable capture, independently of
@@ -138,8 +184,15 @@ class RemoteHistory:
                     "max_source_files_per_collection", 1000
                 ):
                     raise DomainError("CANDIDATE_LIMIT", "Too many historical candidates.", 413)
-            if set(selection) != {item["process_id"] for item in candidates}:
-                raise DomainError("SOURCE_MISSING", "No readable configured source was found.", 422)
+            if not any(not item.get("planning_error") for item in candidates):
+                error = DomainError(
+                    "SOURCE_NOT_FOUND", "No configured log candidates are available.", 422
+                )
+                error.details["source_failures"] = [
+                    source_failure(processes[item["process_id"]], item["remote_path"])
+                    for item in candidates
+                ]
+                raise error
             return candidates
         finally:
             self.active[key] -= 1

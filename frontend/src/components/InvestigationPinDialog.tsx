@@ -3,7 +3,7 @@ import { message, write } from '../api/client';
 import type { InvestigationWorkspace } from '../investigation';
 import type { BookmarksWithPins, PinGroupItem, PinSelectionEntry } from '../investigationPins';
 import { useI18n } from '../i18n';
-import { ErrorNotice, Modal } from './Common';
+import { SystemId, ErrorNotice, Modal } from './Common';
 import PinLogPreview from './PinLogPreview';
 
 export default function InvestigationPinDialog({ projectId, systemName, investigationId, workspace, offline, entries, pin, replaceSelection = false, allowDelete = false, onSaved, onClose, onModify }: {
@@ -102,7 +102,7 @@ export default function InvestigationPinDialog({ projectId, systemName, investig
 
   const unavailable = pin && !replaceSelection ? pin.bookmark_ids.length - entries.length : 0;
   return <Modal title={t(pin && !replaceSelection ? 'View pin' : 'Pin selected logs')} onClose={() => { if (!busy) onClose(); }}>
-    <p className="target-system">{t('System:')} <strong>{systemName}</strong><code>{projectId}</code></p>
+    <p className="target-system">{t('System:')} <strong>{systemName}</strong><SystemId id={projectId} /></p>
     {error && <ErrorNotice>{t(error)}</ErrorNotice>}
     <p>{t('{count} selected logs', { count: pin && !replaceSelection ? pin.bookmark_ids.length : entries.length })}</p>
     <PinLogPreview events={entries.map(entry => entry.event)} label={t(pin ? 'Pinned log entries' : 'Selected logs')} />

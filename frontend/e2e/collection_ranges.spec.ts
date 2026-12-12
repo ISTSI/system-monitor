@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page, type Request } from '@pla
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { components } from '../src/api/schema';
-import { applyHistoricalFilters, fillHistoricalFilters, openHistoricalFilters, serveBuiltAssets, setAppearance, setHistoricalCollectionRange } from './ui';
+import { expandInvestigationTools, applyHistoricalFilters, fillHistoricalFilters, openHistoricalFilters, serveBuiltAssets, setAppearance, setHistoricalCollectionRange } from './ui';
 
 type Job = components['schemas']['HistoricalJobResponse'];
 type Query = components['schemas']['HistoricalQueryInput'];
@@ -94,6 +94,7 @@ test('collection range and processes stay separate from retained display filters
   test.setTimeout(180000); await login(page); await open(page);
   const range = page.getByRole('group', { name: 'Collection time range', exact: true });
   await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeDisabled();
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const choices = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox');
   await expect(choices).toHaveCount(5);
   for (const choice of await choices.all()) await choice.check();
@@ -134,6 +135,7 @@ test('collection range and processes stay separate from retained display filters
     await expect(range.getByLabel('From UTC (inclusive)', { exact: true })).toHaveValue(displayUtc(nextFrom));
     await expect(range.getByLabel('To UTC (exclusive)', { exact: true })).toHaveValue(displayUtc(nextTo));
 
+    await expandInvestigationTools(page);
     await page.getByLabel('Investigation title', { exact: true }).fill('Independent collection and display ranges');
     const saved = page.waitForResponse(response => response.url().endsWith('/workspace') && response.request().method() === 'PATCH');
     await page.getByRole('button', { name: 'Save investigation workspace', exact: true }).click();
@@ -181,6 +183,7 @@ test('collection range and processes stay separate from retained display filters
 
 test('invalid collection bounds fail before collection while display validation leaves the collection draft intact', async ({ page }) => {
   test.setTimeout(90000); await login(page); await open(page);
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const choice = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox').first();
   await choice.check(); const id = await choice.getAttribute('data-process-id');
   const requests: string[] = [];

@@ -72,6 +72,82 @@ async function matrixScreenshot(page: Page, name: string) {
   for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) { await page.setViewportSize(size); for (const theme of ['light', 'dark'] as const) { await setAppearance(page, theme); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await screenshot(page, `${name}-${theme}-${size.width}x${size.height}`); } }
 }
 
+test('Manual connection conflict choices support Inspector and dump settings with a fresh preview', async ({ page, baseURL }) => {
+  test.setTimeout(120000);
+  await login(page, 'administrator');
+  const projectId = await newSystem(page, baseURL!, 'connection resolution');
+  const dump = (address: string, port = 22) => JSON.stringify({
+    _meta: { hostvars: { node: { ansible_host: address, ansible_port: port, ansible_user: 'reader' } } },
+    app: { hosts: ['node'] },
+  });
+  async function prepare(content: string, sourceId?: string) {
+    const dialog = await openWizard(page);
+    const id = await source(dialog, sourceId);
+    await upload(page, dialog, 'inventory.json', content);
+    await parse(page, dialog);
+    await selectSubsystem(dialog, 'Subsystem for group app', 'Application');
+    return { dialog, id, result: await preview(page, dialog) };
+  }
+  async function recalculate(dialog: Locator) {
+    const response = page.waitForResponse(r => r.url().endsWith('/inventory/preview'));
+    await dialog.getByRole('button', { name: 'Recalculate preview', exact: true }).click();
+    const result = await response;
+    expect(result.status()).toBe(200);
+    return await result.json() as InventoryPreview;
+  }
+  const first = await prepare(dump('192.0.2.30'));
+  expect(first.result.can_commit).toBe(true);
+  await commit(page, first.dialog);
+  let current = await readTopology(page, projectId);
+  const connectionId = current.config.connections![0].id;
+  current.config.connections![0].port = 2222;
+  current.config.connections![0].username = 'operator-reader';
+  const headers = await mutationHeaders(page, baseURL!);
+  const edited = await page.request.put('/api/v1/projects/' + projectId + '/topology', { headers, data: { expected_revision: current.revision, config: current.config } });
+  expect(edited.status()).toBe(200);
+  await page.reload();
+  const changed = await prepare(dump('192.0.2.31'), first.id);
+  expect(changed.result.can_commit).toBe(false);
+  const port = changed.dialog.getByRole('combobox', { name: 'Resolve Connection / SSH port for node', exact: true });
+  const username = changed.dialog.getByRole('combobox', { name: 'Resolve Connection / SSH username for node', exact: true });
+  await expect(port).toHaveValue('');
+  await expect(username).toHaveValue('');
+  await screenshot(page, 'connection-conflict-summary');
+  await port.scrollIntoViewIfNeeded();
+  await screenshot(page, 'connection-conflicts');
+  await port.selectOption('keep');
+  await username.selectOption('import');
+  await expect(changed.dialog.getByRole('button', { name: 'Commit reviewed inventory', exact: true })).toBeDisabled();
+  const resolved = await recalculate(changed.dialog);
+  expect(resolved.can_commit).toBe(true);
+  expect((await page.request.post('/api/v1/projects/' + projectId + '/inventory/commit', { headers, data: { preview_id: changed.result.preview_id, expected_revision: changed.result.expected_revision } })).status()).toBe(404);
+  expect((await readTopology(page, projectId)).revision).toBe(changed.result.expected_revision);
+  await commit(page, changed.dialog);
+  current = await readTopology(page, projectId);
+  expect(current.config.connections![0]).toMatchObject({ id: connectionId, host: '192.0.2.31', port: 2222, username: 'reader' });
+  const repeated = await prepare(dump('192.0.2.31'), first.id);
+  expect(repeated.result.can_commit).toBe(true);
+  await expect(repeated.dialog.getByRole('combobox', { name: 'Resolve Connection / SSH port for node', exact: true })).toHaveValue('keep');
+  await commit(page, repeated.dialog);
+  expect((await readTopology(page, projectId)).revision).toBe(current.revision);
+  // A changed dump reopens the prior override; keeping it changes only the
+  // inventory baseline, which must still invalidate concurrent previews.
+  const next = await prepare(dump('192.0.2.31', 2300), first.id);
+  expect(next.result.can_commit).toBe(false);
+  await next.dialog.getByRole('button', { name: 'Keep Inspector for all conflicts', exact: true }).click();
+  expect((await recalculate(next.dialog)).can_commit).toBe(true);
+  await commit(page, next.dialog);
+  const kept = await readTopology(page, projectId);
+  expect(kept.revision).toBeGreaterThan(current.revision);
+  expect(kept.config.connections![0].port).toBe(2222);
+  const final = await prepare(dump('192.0.2.31', 2300), first.id);
+  expect(final.result.can_commit).toBe(true);
+  await final.dialog.getByRole('combobox', { name: 'Resolve Connection / SSH port for node', exact: true }).selectOption('import');
+  expect((await recalculate(final.dialog)).can_commit).toBe(true);
+  await commit(page, final.dialog);
+  expect((await readTopology(page, projectId)).config.connections![0]).toMatchObject({ id: connectionId, port: 2300 });
+});
+
 test('Server JSON imports one host at a time and preserves other hosts, service IDs and manual documentation', async ({ page, baseURL }) => {
   test.setTimeout(120000); await login(page, 'administrator'); const projectId = await newSystem(page, baseURL!, 'single-server JSON');
   const sample = JSON.parse(readFileSync(resolve(root, 'examples/server-import/server.example.json'), 'utf8'));
@@ -244,6 +320,7 @@ test('PCS 300-source canonical import and logical history selection', async ({ p
     const services = [...Array.from({ length: 67 }, (_, n) => 'mobile-' + String(n).padStart(2, '0')), ...Array.from({ length: 8 }, (_, n) => 'fixed-' + (node + 1) + '-' + n)];
     return [alias, { ansible_host: '192.0.2.' + (20 + node), ansible_user: 'reader', inspector_processes: services.map((name, index) => ({
       id: name, name: alias + ': ' + name, pcs_resource_name: name,
+      pcs_resource_group: name === 'mobile-00' || name === 'mobile-01' ? 'mc-store-2' : name.startsWith('mobile-') ? 'mc-store-3' : null,
       log_source: { active_path: '/var/log/pcs-demo/group-' + (index % 40) + '/' + name + '.log', rotated_patterns: [], archives: [], parser_id: 'parser-review', encoding: 'utf-8', allow_symlink: false },
     })) }];
   }));
@@ -267,10 +344,33 @@ test('PCS 300-source canonical import and logical history selection', async ({ p
   for (const connection of model.connections ?? []) expect([...connection.allowed_log_roots].sort()).toEqual(expectedRoots);
   expect(model.logical_processes).toHaveLength(99);
   await expect(page.locator('.logical-card')).toHaveCount(99);
+  expect(model.logical_processes!.filter(process => process.pcs_resource_group === 'mc-store-2')).toHaveLength(2);
+  await expect(page.locator('.resource-group-frame')).toHaveCount(3);
+  await expect(page.locator('.resource-group-frame').getByText('mc-store-2', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Select resource group', exact: true }).selectOption({ label: 'mc-store-2 (synthetic)' });
+  await expect(page.locator('.logical-details input[type=checkbox]:checked')).toHaveCount(8);
+  await screenshot(page, 'pcs-resource-groups');
+  await page.getByRole('button', { name: 'Group by resource group', exact: true }).click();
+  await expect(page.locator('.resource-group-frame')).toHaveCount(0);
+  expect((await readTopology(page, id)).config.logical_processes).toEqual(model.logical_processes);
+  await page.getByRole('button', { name: 'Group by resource group', exact: true }).click();
   await page.locator('.tree').getByRole('button', { name: 'mobile-00 (4)', exact: true }).click();
   const mobile = page.locator('.logical-details');
   await expect(mobile.locator('input[type=checkbox]:checked')).toHaveCount(4);
   for (const node of ['pcs-node-1', 'pcs-node-2', 'pcs-node-3', 'pcs-node-4']) await expect(mobile).toContainText(node);
+  await mobile.getByRole('button', { name: 'Edit logical process', exact: true }).click();
+  const groupEditor = page.getByRole('dialog', { name: 'Edit logical process', exact: true });
+  await groupEditor.getByRole('combobox', { name: 'Resource group', exact: true }).selectOption('manual');
+  await groupEditor.getByLabel('Resource group name', { exact: true }).fill('Custom group');
+  await groupEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(groupEditor).not.toBeVisible();
+  const custom = (await readTopology(page, id)).config;
+  const original = model.logical_processes!.find(process => process.name === 'mobile-00')!;
+  expect(custom.logical_processes!.find(process => process.id === original.id)).toMatchObject({ pcs_resource_group: 'mc-store-2', display_group: 'Custom group', instance_ids: original.instance_ids });
+  expect(custom.logical_flows).toEqual(model.logical_flows);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.resource-group-frame').getByText('Custom group', { exact: true })).toHaveCount(0);
+  await page.locator('.tree').getByRole('button', { name: 'mobile-00 (4)', exact: true }).click();
   await screenshot(page, 'pcs-logical-services-300');
   await mobile.getByRole('button', { name: 'Inspect selected history', exact: true }).click();
   await expect(page.locator('.history-processes input:checked')).toHaveCount(4);

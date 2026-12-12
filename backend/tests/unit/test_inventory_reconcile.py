@@ -81,6 +81,163 @@ def rows(document):
     return hosts, processes
 
 
+def test_manual_connection_conflicts_resolve_per_field_and_keep_is_persistent():
+    normalized = parsed(processes=True)
+    first = merge(config(), normalized)
+    current = copy.deepcopy(first["config"])
+    connection = current["connections"][0]
+    connection.update(port=2222, username="operator-read")
+    hosts, processes = rows(first)
+    incoming = parsed(processes=True, address="192.0.2.20")
+    blocked = merge(current, incoming, hosts=hosts, processes=processes)
+    assert not blocked["can_commit"]
+    host = next(r for r in blocked["records"] if r["kind"] == "host")
+    assert {f["field"] for f in host["resolution_fields"]} == {
+        "connection.port",
+        "connection.username",
+    }
+    assert all(f["choice"] is None for f in host["resolution_fields"])
+    selected = mapping(
+        conflict_resolutions=[
+            dict(target_id=host["target_id"], field="connection.port", choice="keep"),
+            dict(target_id=host["target_id"], field="connection.username", choice="import"),
+        ]
+    )
+    resolved = merge(current, incoming, selected, hosts, processes)
+    assert resolved["can_commit"]
+    actual = resolved["config"]["connections"][0]
+    assert (actual["host"], actual["port"], actual["username"]) == ("192.0.2.20", 2222, "reader")
+    assert resolved["config"]["processes"] == current["processes"]
+    assert resolved["config"]["logical_processes"] == current["logical_processes"]
+    assert (
+        resolved["host_baselines"][0]["baseline"]["_kept"]["connection.port"]["current"]["value"]
+        == 2222
+    )
+    hosts, processes = rows(resolved)
+    repeat = merge(resolved["config"], incoming, hosts=hosts, processes=processes)
+    assert repeat["can_commit"] and repeat["config"] == resolved["config"]
+    assert repeat["host_baselines"] == resolved["host_baselines"]
+    assert all(r["status"] == "unchanged" for r in repeat["records"])
+    changed_input = copy.deepcopy(incoming)
+    changed_input["hosts"][0]["port"] = 2200
+    changed = merge(resolved["config"], changed_input, hosts=hosts, processes=processes)
+    assert not changed["can_commit"]
+    assert changed["records"][0]["resolution_fields"][0]["field"] == "connection.port"
+    use_dump = mapping(
+        conflict_resolutions=[
+            dict(target_id=host["target_id"], field="connection.port", choice="import")
+        ]
+    )
+    replaced = merge(resolved["config"], changed_input, use_dump, hosts, processes)
+    assert replaced["can_commit"] and replaced["config"]["connections"][0]["port"] == 2200
+    assert "_kept" not in replaced["host_baselines"][0]["baseline"]
+
+
+def test_conflict_choices_are_scoped_to_actual_conflicting_fields():
+    normalized = parsed(processes=True)
+    first = merge(config(), normalized)
+    hosts, processes = rows(first)
+    server = first["config"]["servers"][0]
+    for choices in (
+        [dict(target_id=server["id"], field="connection.port", choice="import")],
+        [dict(target_id="another-project", field="connection.port", choice="keep")],
+        [dict(target_id=server["id"], field="connection.port", choice="keep")] * 2,
+    ):
+        with pytest.raises(DomainError) as error:
+            merge(
+                first["config"], normalized, mapping(conflict_resolutions=choices), hosts, processes
+            )
+        assert error.value.code == "INVALID_MAPPING"
+
+
+def test_process_log_source_conflict_is_resolved_as_one_definition():
+    normalized = parsed(processes=True)
+    first = merge(config(), normalized)
+    hosts, processes = rows(first)
+    current = copy.deepcopy(first["config"])
+    process = current["processes"][0]
+    process["log_source"]["active_path"] = "/var/log/inspector-demo/ingest/manual.log"
+    blocked = merge(current, normalized, hosts=hosts, processes=processes)
+    assert not blocked["can_commit"]
+    choice = mapping(
+        conflict_resolutions=[dict(target_id=process["id"], field="log_source", choice="keep")]
+    )
+    resolved = merge(current, normalized, choice, hosts, processes)
+    assert resolved["can_commit"]
+    assert resolved["config"]["processes"] == current["processes"]
+    process["log_source"]["active_path"] = "/outside/approved/roots.log"
+    unsafe = merge(current, normalized, choice, hosts, processes)
+    assert not unsafe["can_commit"]
+
+
+def test_resource_group_reimport_preserves_metadata_when_omitted_and_manual_override():
+    normalized = parsed(processes=True)
+    host = normalized["hosts"][0]
+    host["groups"].append("pcs-cluster-test")
+    # Tag-only grouping retains the cluster identity on the server.
+    selected = mapping(tag_only_groups=["pcs-cluster-test"])
+    normalized["groups"].append(dict(name="pcs-cluster-test", hosts=["node"], children=[], vars={}))
+    host["processes"][0].update(pcs_resource_name="app-local", pcs_resource_group="mc-store-2")
+    first = merge(config(), normalized, selected)
+    assert first["can_commit"]
+    assert first["config"]["processes"][0]["pcs_resource_group"] == "mc-store-2"
+    logical = first["config"]["logical_processes"][0]
+    assert logical["pcs_resource_group"] == "mc-store-2"
+    logical["display_group"] = "Manual group"
+    sizes = [
+        {"kind": "manual", "cluster": None, "name": "manual group", "width": 840, "height": 480}
+    ]
+    first["config"]["logical_group_sizes"] = sizes
+    hosts, processes = rows(first)
+    del host["processes"][0]["pcs_resource_group"]
+    again = merge(first["config"], normalized, selected, hosts, processes)
+    assert again["can_commit"]
+    assert again["config"] == first["config"]
+    assert all(r["status"] == "unchanged" for r in again["records"])
+    hosts, processes = rows(again)
+    host["processes"][0]["pcs_resource_group"] = "mc-store-3"
+    changed = merge(again["config"], normalized, selected, hosts, processes)
+    assert changed["can_commit"]
+    assert changed["config"]["logical_processes"][0] == {
+        **logical,
+        "pcs_resource_group": "mc-store-3",
+    }
+    hosts, processes = rows(changed)
+    host["processes"][0]["pcs_resource_group"] = None
+    standalone = merge(changed["config"], normalized, selected, hosts, processes)
+    assert standalone["can_commit"]
+    assert "pcs_resource_group" not in standalone["config"]["logical_processes"][0]
+    assert standalone["config"]["logical_processes"][0]["display_group"] == "Manual group"
+    assert standalone["config"]["logical_group_sizes"] == sizes
+
+
+@pytest.mark.parametrize("bad_group", ["", "two words", ["group"], "x" * 129])
+def test_resource_group_rejects_invalid_literal_metadata(bad_group):
+    sample = json.loads((ROOT / "examples/project.example.json").read_text(encoding="utf-8"))
+    data = {
+        "_meta": {
+            "hostvars": {
+                "node": {
+                    "ansible_host": "192.0.2.10",
+                    "ansible_user": "reader",
+                    "inspector_processes": [
+                        {
+                            "id": "app",
+                            "name": "App",
+                            "pcs_resource_name": "app",
+                            "pcs_resource_group": bad_group,
+                            "log_source": sample["processes"][0]["log_source"],
+                        }
+                    ],
+                }
+            }
+        }
+    }
+    with pytest.raises(DomainError) as error:
+        parse_inventory("group.json", json.dumps(data).encode(), "canonical_json")
+    assert error.value.code == "INVALID_PROCESSES"
+
+
 def test_tag_only_change_is_visible_in_exact_preview_and_preserves_manual_tags():
     normalized = parsed()
     first = merge(config(), normalized)

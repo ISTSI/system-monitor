@@ -1,5 +1,16 @@
 # 12 — Requirement-to-acceptance traceability
 
+The **8 December 2026 connection-dialog navigation correction** supports
+R13/R34/R49. Profile lists remain the page-local return destination for their
+Add/Edit/Copy and password/test dialogs; Cancel, Close, Escape and successful
+Save restore the current list. Details-originated dialogs return to details.
+`frontend/e2e/connection_navigation.spec.ts` passes four isolated browser cases
+with the real workspace/dialogs, synthetic API responses, both themes and two
+same-system pages in one browser context. Thirteen topology browser regressions
+also pass. Results are in `verification/connection-navigation/browser.json` and
+[status](../progress/STATUS.md). This source fix has not been deployed and does
+not close the Stage 08 qualification gate.
+
 The **17 November 2026 topology sizing correction** supports
 R10/R34/R37/R49. Explicit page/panel layout classes constrain the desktop
 workspace, the graph has a direct 650px maximum, and the explorer scrolls
@@ -558,7 +569,7 @@ The authorized temporary VM now supplies actual MariaDB evidence for part of R42
 | R06 | Visually contain servers within one subsystem and processes within one server. A server cannot belong to multiple subsystems. Reparenting is explicit and validated, not an accidental drag side effect. | AT05, AT57 |
 | R07 | Add directed, labelled process-to-process data-transfer relationships within or across servers/subsystems. Store protocol and descriptive metadata where supplied. | AT06 |
 | R08 | Selecting an element opens a documentation/configuration inspector; read formatted Markdown safely. Documentation is shared across diagram views. | AT07, AT43 |
-| R09 | Search the complete **active system only**, not another window’s system, by server/process name, configured PCS resource name, tags and documentation. Selecting a result opens a relevant view, expands ancestors and centres/highlights it. | AT08, AT93 |
+| R09 | Search the complete **active system only**, not another window’s system, by physical/logical process name only; other entities retain their name and applicable metadata search. Selecting a result opens a relevant view, expands ancestors and centres/highlights it. | AT08, AT93 |
 | R10 | Provide pan/zoom, selection, multi-selection, drag/resize, collapse/expand, fit-to-selection, minimap, undo/redo and multiple named views. Do not duplicate model entities just to display them in another view. | AT09 |
 | R11 | Edit topology in UI, export/import editable versioned YAML/JSON, and read uploaded Ansible static INI/extensionless hosts files, YAML inventories, supported inventory bundles and canonical JSON with preview/reconciliation (R51–R54). Preserve stable IDs and metadata on reimport. | AT10, AT11, AT55, AT56, AT57, AT58, AT102, AT117 |
 | R12 | Highlight upstream/downstream dependencies and add selected neighbours to an investigation/live selection. Topology links describe possible transfers; they do not establish actual causality. | AT51 |
@@ -641,7 +652,7 @@ foundation browser regressions passed**. Exact timings are retained in the repor
 | Target | Implemented evidence | Remaining limit |
 |---|---|---|
 | AT05, AT06, AT07 | Administrator graph CRUD, explicit process reparent, directed labelled flows, stable IDs through rename/reload, shared Markdown descriptions and multiple views in [topology browser tests](../frontend/e2e/topology.spec.ts); invalid ownership and scoped relationships in [MariaDB topology tests](../backend/tests/integration/test_topology.py) | SSH/access checks are later stages |
-| AT08, AT93 | Whole-system name/PCS/tag/documentation search, collapsed-process reveal, repeated IDs/names in different systems, and page-local searches in the topology API/browser suites | No historical/live log search is implemented |
+| AT08, AT93 | Whole-system process-name and non-process metadata search, collapsed-process reveal, repeated IDs/names in different systems, and page-local searches in the topology API/browser suites | No historical/live log search is implemented |
 | AT09 | Named geometry, collapse/reveal, transactional undo/redo, real drag/resize and persisted layout through reload are exercised by the browser suite | Log-update rendering behavior awaits the log engine |
 | AT10, AT11 | YAML export/preview/commit through real API, JSON download/edit/preview/commit through browser, revision conflicts, explicit deletions, preview owner/project/digest/expiry checks, duplicate-ID guard, and rejected invalid imports | Project interchange only; Ansible inventory is Stage 07 |
 | AT12 (partial) | Delete-impact preview lists model/flow/view dependencies; confirmed deletion, undo, immutable-ID tombstones, bounded full history and retained name snapshots are tested in MariaDB | Bookmarks, notes, event/log associations and active-session impacts require Stages 03–06; empty investigation/session lists do not prove those behaviors |
@@ -851,6 +862,7 @@ failures and platform limits are recorded in `progress/STATUS.md` and
 | R29 / AT49 | Exact parsed metadata equality distinguishes golden REQ-0042 from REQ-00420; literal search uses the shared casefold engine. Deterministic chronological traces expose exact integer deltas and physical-source time inversions. Tests cover punctuation, quoted and Unicode marker keys. |
 | R30-R31 / AT50 | Owned source-order bookmarks/annotations preserve event/name snapshots. Context includes unmatched/out-of-range lines independently of totals; separate context pins survive original cache expiry. Whole-investigation pins prevent expiry, and deletion cannot silently discard bookmarks. |
 | R32 / AT52 | Source details expose raw/index availability, checksums, captured ranges, retained parse counts and observed extrema with completeness limitations. Unavailable queries return null match counts and partial coverage. Existing SSH/parser/partial-capture regression cases remain applicable. |
+| R16/R32 / AT28 | Missing configured log candidates for one selected SSH process do not prevent collection of the others. `test_historical_planner_continues_after_missing_process` tests same/distinct connection profiles and both selection orders, all-missing rejection and unchanged permission-denial behavior. `test_missing_process_does_not_stop_other_sources` tests actual SFTP/MariaDB plan, collection, retained coverage and query after reopening. `history_missing_sources.spec.ts` tests visible process/path warnings and available results in both themes and Polish. |
 | R33/R35 / AT53-AT54 | Typed bundle projections, all-string literal redaction preview, regular-member streaming, actual-byte/count/deadline/ratio bounds, checksums and version checks. Tests preserve original cache hashes, reject corrupt/unsafe/future input before commit and prove import/replay does not connect to hosts. |
 | R33/R41/R48 / AT76/AT118 | Both roles perform private analysis and sanitized exchange. Every content route checks project/owner; Administrator has no private-content bypass. Foreign imported identities remain provenance in separate offline tables, with separately revisioned personal edits and immutable event documents. MariaDB rejects composite owner/project FK forgeries. |
 | R42/R44/R48 | Additive migrations through 0012 preserve all existing Stage 05 table rows, accounts, preferences, policy, project IDs and repeated scoped source/event IDs. Verification uses new disposable MariaDB schemas, never SQLite or the retained installation. |
@@ -1082,6 +1094,19 @@ assert removal/undo of individual source membership without deleting logical
 flows. See [actual verification](../progress/STATUS.md); this does not close
 the separate offline release qualification gate.
 
+PCS resource group follow-up (R06, R07, R09, R10, R11, R39, R48, R53):
+[PCS exporter tests](../backend/tests/unit/test_pcs_export.py),
+[logical grouping tests](../backend/tests/unit/test_logical_topology.py) and
+[reconciliation tests](../backend/tests/unit/test_inventory_reconcile.py)
+cover actual CIB group identity, explicit null, omitted legacy metadata,
+conflicting replica declarations, manual override and stable physical/logical
+identities. [Resource-section unit tests](../frontend/tests/resource-groups.test.mjs)
+cover cross-cluster/project separation and non-mutating grouped geometry.
+The [300-source inventory](../frontend/e2e/inventory.spec.ts) and
+[logical flow browser](../frontend/e2e/logical_topology.spec.ts) cases exercise
+automatic frames, group-wide selection, manual override/undo, free-layout
+preservation, real flows, both roles/themes and independent page mode.
+
 The [full-screen regression suite](../frontend/e2e/topology_fullscreen.spec.ts)
 now also covers the default logical diagram (R10, R34, R37, R49): a synthetic
 93-group/96-instance topology with a four-instance clustered service, selected
@@ -1094,3 +1119,112 @@ The same suite now checks regular logical workspace sizing (R10, R34) at
 It also verifies draft-only flow reversal (R07, R11, R39), including cancel,
 double reversal, exact revision-checked write, stable ID/metadata, reversed
 rendered edge direction and Polish labels.
+
+Inventory manual-field conflict resolution (R11, R39, R48, R53, R54):
+[reconciliation unit tests](../backend/tests/unit/test_inventory_reconcile.py)
+cover independent keep/import decisions, retained acknowledgement on repeated
+input, reopened conflicts on changed incoming data, forged/duplicate choices
+and source-path validation. The
+[inventory browser suite](../frontend/e2e/inventory.spec.ts) exercises
+real MariaDB revision-bound recalculation, invalid old preview, keep-only
+revision advancement, subsequent unchanged/no-op reimport, secret omission,
+structural conflicts and the 300-source PCS import.
+
+Logical layout editing follow-up (R06, R10, R11, R39, R48, R49):
+[resource-section unit tests](../frontend/tests/resource-groups.test.mjs)
+cover persisted grouped geometry, stable rename and additional-card layout.
+[Logical topology contract tests](../backend/tests/unit/test_logical_topology.py)
+cover bounded paired coordinates, round trip, legacy merge and rejection of
+invalid positions. [Browser regressions](../frontend/e2e/topology_fullscreen.spec.ts)
+exercise actual card and frame dragging, independent grouped/free positions,
+saved render on reload and Inspector read-only behavior. A new
+[MariaDB regression](../backend/tests/integration/test_topology.py) covers
+revision, project isolation, undo/redo and permissions; execution requires a
+fresh disposable MariaDB schema and explicit integration opt-in.
+
+Logical resource frame resizing follow-up (R06, R10, R11, R39, R48):
+[resource-section tests](../frontend/tests/resource-groups.test.mjs) cover
+minimum containment and exact section identity. [Browser regressions](../frontend/e2e/topology_fullscreen.spec.ts)
+exercise pointer and keyboard resizing, independent card/other-frame geometry,
+shrink clamping, reload and Inspector denial. [Backend contract](../backend/tests/unit/test_logical_topology.py)
+and [inventory reconciliation](../backend/tests/unit/test_inventory_reconcile.py)
+tests cover bounded dimensions, duplicate/malformed identities, safe projection,
+legacy merge and reimport preservation. [MariaDB integration](../backend/tests/integration/test_topology.py)
+covers revision checks, persisted sizes, undo/redo, project isolation and
+Inspector denial in a fresh disposable schema.
+
+Operational troubleshooting follow-up (R35, R40, R42):
+[operation logging](../backend/src/inspector/operation_logs.py) mirrors committed
+configuration audit/entity changes to a bounded, private host-mount text log;
+SSH and SFTP operation results include purpose, endpoint, safe paths and error
+codes. [Transaction log tests](../backend/tests/unit/test_operation_logs.py),
+[real MariaDB configuration regression](../backend/tests/integration/test_operation_logs.py),
+[loopback transport tests](../backend/tests/unit/test_ssh_transport.py) and
+[file-collection tests](../backend/tests/unit/test_ssh_files.py) cover committed
+changes, rollback, secret exclusion, key inspection, authentication failures,
+path failure and successful download. MariaDB remains the authoritative store;
+the logs are operational diagnostics, not an alternate configuration writer.
+
+## 2026-12-09 — clean physical process names
+
+R05/R06/R09/R11/R15: the PCS export writes the resource ID as the display
+name instead of host alias + resource ID. Project validation and MariaDB
+revision 0018_process_server_names enforce casefold-unique physical names
+per server; other entity names retain project-level uniqueness.
+test_pcs_export.py asserts same-source rename/reimport preserves physical
+and logical identities/geometry, test_project_config.py covers casefold
+same-server rejection and cross-server acceptance, test_database_guards.py
+checks DDL/model parity, test_topology.py adds real MariaDB/API coverage,
+and topology_fullscreen.spec.ts checks readable same-name search with
+distinct host context. Exact verification status in progress/STATUS.md.
+
+- R10/R18/R20/R49: selected-only source lists in history and live, with an
+  explicit show-all toggle; logical and physical selection remain independent
+  in one page. The [topology browser tests](../frontend/e2e/topology_fullscreen.spec.ts)
+  exercise 96 configured sources, logical instance exclusions, flow and physical
+  selections across switches, checkbox changes, topology-to-history handoff,
+  both roles/themes, and independent same-system pages in one browser context.
+
+- R09 / AT08, AT93 (2026-12-09 name-only process search): explicit user
+  correction excludes PCS resource, group, cluster, manual grouping, process
+  tags and documentation from both logical and physical process matches.
+  [Search unit tests](../backend/tests/unit/test_topology_search.py) cover
+  mixed-case Unicode substring matching, exact displayed names, metadata
+  negatives and preserved non-process search. The topology browser suite
+  exercises the mc-gui group example in both system and local logical search.
+
+- R16/R20/R31/R32/R34/R49 / AT28: compact presentation of System IDs is
+  display-only. Authorized SFTP access failures include safe host/process
+  and exact path diagnostics, including denied rotations. Unit
+  test_ssh_files.py and test_live_engine.py, the actual MariaDB/SFTP
+  test_denied_source_http_context_identifies_exact_rotated_file and
+  test_missing_process_does_not_stop_other_sources, and browser
+  history_missing_sources.spec.ts/live_notices.spec.ts verify messages,
+  retained failure context, source states, and unchanged failure semantics.
+
+- R35/R40/R42: the shared operator-log formatter now places all identifier
+  fields last, preserving non-ID field order and correlation values.
+  test_operation_logs.py asserts app commit and SSH attempt/plan/failure
+  ordering, including future plural ID fields; the loopback SFTP and
+  disposable MariaDB tests verify the same order on actual operations.
+
+- R18/R28/R34/R49: personal investigation tools start collapsed, reset on
+  accepted new collection, and preserve drafts across disclosure toggles.
+  The first rendered result of a new completed/partial capture scrolls once
+  to log review, not a retained-query edit; page-local state and active
+  tools are preserved. history_missing_sources.spec.ts covers real UI,
+  immediate and polled synthetic responses, same-context page isolation,
+  keyboard toggles and automatic scroll position in both themes.
+
+- R07/R10/R34: Add/Edit flow picks only logical process IDs, one option per
+  configured logical process, alphabetically by name (natural numeric order).
+  The obsolete physical-flow editor branch is removed; physical interchange
+  relationships remain unchanged. topology_fullscreen.spec.ts covers both
+  entry points, replicated logical group uniqueness, both sorted selectors,
+  no physical IDs, save payload identities and unchanged legacy flow data.
+
+- R05/R06/R34: Add/Edit logical process shows physical membership options
+  alphabetically by process name, then host, preserving immutable checked
+  IDs and membership order on save. topology_fullscreen.spec.ts verifies
+  96 unsorted instances, repeated names on different hosts, retained
+  selections and original configuration/member order.

@@ -10,6 +10,35 @@ Administrators create/edit flows between logical IDs, edit group memberships
 and shared Markdown, and drag cards independently of the physical diagram.
 Inspectors can select, search, pan, zoom and inspect the same logical graph
 without editing it. Upstream/downstream selection traverses logical flows.
+
+When imported PCS resource group metadata is available the logical diagram
+arranges cards in labelled group frames, and the explorer lists collapsible
+resource group sections. **Group by resource group** toggles the grouped
+projection without rewriting free-layout coordinates. Administrators drag
+individual cards in either layout, or drag a resource-group heading to move
+its entire frame and members together. Movement saves through the existing
+revision-checked transaction and undo/redo; the grouping toggle itself does
+not save. Dragging never changes membership. Resize a frame using its
+bottom-right grip (or focus it and use the arrow keys). Width and height
+save automatically without moving cards; a frame cannot shrink past its
+contained cards. **Select resource group** selects every member for
+history/live source selection. Administrators can choose Automatic from PCS
+inventory, a manual group name, or Ungrouped in Edit logical process.
+Group frames describe configuration, not a flow or observed placement.
+The Add/Edit logical process membership checklist is ordered alphabetically
+by physical process name, then by host name for equal names, using
+case-insensitive natural numeric ordering. Sorting is presentation-only;
+checked source IDs, existing membership order and configured process order
+remain unchanged.
+
+The Add/Edit flow source and target selectors list only the configured
+logical processes (one option per logical ID, not per physical instance),
+alphabetically by displayed name with natural numeric suffix ordering.
+Opening Add flow from either topology uses this same logical editor;
+dragging a physical connection maps both instances to their logical groups.
+The legacy physical flow data remains available for interchange, but no
+physical-flow creation form is exposed.
+
 In Add/Edit flow, **Reverse direction** swaps the two selected endpoints in
 the draft. Only Save commits the reversed arrow; Cancel leaves the flow
 unchanged, and name, description, protocol and stable ID are preserved.
@@ -22,13 +51,33 @@ which retains the nested subsystem/server/process views and independent
 geometry. Legacy physical instance arrows are not drawn in the placement
 view. Neither view reports active PCS placement or inferred health. The
 mode and selections remain page-local; no switch starts SSH or changes
-another browser window.
+another browser window. Switching perspectives restores that perspective's
+previous selection, including logical instance exclusions and selected flow.
+Explicit search or placement navigation still selects the requested target.
+
+The historical and live source-selection boxes default to showing only
+checked processes. An eye icon in the top-right corner reveals all configured
+processes; the crossed-out eye restores selected-only display. Toggling the
+list does not change its checked IDs or start collection. With no selection,
+the box explains how to reveal the choices. New topology handoffs restore
+the compact view. These controls affect source selection, not retained log
+visibility or the immutable source list of a running collection.
 
 In the regular logical workspace, the diagram stretches to the available
 height below the toolbar. On desktop the selected-process/flow details are
 an independently scrolling column of the same height; hiding details lets
 the canvas fill the available width. Narrow layouts stack the panels and
 keep the controls reachable through ordinary scrolling.
+
+Ordinary historical and live monitor headings, notices and copied log
+labels use the System display name, not the full technical ID. Catalogue
+and confirmation dialogs show compact System IDs where disambiguation
+helps; the complete immutable ID remains available on hover and in
+technical details, URLs and interchange data. Collection denial and
+source failure notices identify the documented host, process and exact
+failed file (or checked pattern); retained coverage uses collection-time
+names when available. Permission failures remain failures, not missing
+source warnings. Error context is rendered as text in both languages.
 
 ## Visual direction: two equivalent themes
 
@@ -109,6 +158,13 @@ Left resizable pane: searchable subsystem/server/process tree and investigation 
 
 Support desktop sizes from 1280×720 through 1920×1080 and larger. At the smallest size, collapse side panels instead of shrinking all log columns beyond usability. At 200% zoom, primary actions and selected log text remain reachable. Native OS windows are not required.
 
+Opening Add, Edit, Copy or Password & test from a connection profile list
+temporarily replaces that list with the selected dialog. Closing, cancelling
+or successfully saving returns to the list with the current saved profiles.
+Closing the list returns to the workspace. Connection dialogs opened directly
+from an element's details return to those details. Parser profile lists follow
+the same edit-and-return behavior. These navigation states belong to the page.
+
 The desktop topology page fits the browser viewport. Long explorer trees scroll
 inside the explorer instead of stretching the diagram; the regular physical
 diagram panel is capped at 650 CSS pixels and Fit uses its measured canvas. Toggling panels or
@@ -179,7 +235,7 @@ explicit confirmation; Cancel preserves the model and Undo remains available.
 The shortcut ignores text editing, modified/repeated keys and multiple or
 cleared selections. Inspectors retain read-only navigation.
 
-Provide save state, undo/redo and delete impact preview. Multiple views reference the same entities. Collapsing a group hides child graphics but preserves the underlying flows; a group-level connection proxy may show a count, never create a new model edge. Search results reveal the real process and its ancestors. Keep diagram nodes independent from high-frequency log rendering so new lines do not rerender the entire graph.
+Provide save state, undo/redo and delete impact preview. Multiple views reference the same entities. Collapsing a group hides child graphics but preserves the underlying flows; a group-level connection proxy may show a count, never create a new model edge. Search results reveal the real process and its ancestors. Physical and logical process searches match only the displayed process name, using case-insensitive literal substrings. PCS resource names, cluster/group labels, tags and documentation do not cause a process to appear in results; metadata remains visible in details. Other entity search behavior is unchanged. Keep diagram nodes independent from high-frequency log rendering so new lines do not rerender the entire graph.
 
 ## Historical investigation
 
@@ -236,6 +292,18 @@ personal workspace panel. Grouped entries retain single-anchor text/provenance a
 source-cache expiry; ordinary source-context bookmarks still offer surrounding
 lines separately. Group descriptions/membership are part of the sanitized,
 previewed offline bundle and remain editable on a private imported copy.
+
+The Personal investigation workspace is a native, keyboard-accessible
+disclosure, collapsed by default and minimized again when a new collection
+is accepted. Users may expand it to work on titles, notes, correlation,
+pins, saved bookmarks and bundle exchange. Closing the disclosure does not
+unmount those tools or discard draft edits. The disclosure is page-local.
+Once a newly requested collection completes or has partial coverage and
+its initial results are rendered, scroll directly to the log review panel
+once. Do not auto-jump on a failed/cancelled collection, normal retained
+investigation reopening, filters or pagination. Do not scroll an inactive
+history view, or interrupt an explicitly opened tool/modal or full-screen
+review. The collection progress and failure details remain available above.
 
 Load Timestamped events automatically after collection finishes and when opening
 a retained collection. The **Log entry** column omits only the successfully parsed
@@ -372,3 +440,10 @@ Each page owns selected processes, time/filter/search inputs, panes/scroll and m
 System setup → **Import Ansible inventory files** opens an Administrator-only wizard that accepts direct INI/hosts/YAML and inventory ZIP companions as well as canonical JSON. The target system and inventory-source names stay visible; their immutable IDs are available in technical details. Display selected/ignored file names, detected format, groups/hosts/process counts, omitted-secret warnings without values, subsystem conflicts, credentials/parser/jump mapping and per-field changes. Host-only import is a successful supported outcome with zero processes, not an invented process diagram. The final confirmation is bound to the shown project/revision/preview.
 
 On refresh or duplicated page, load the named system and safe personal layout; do not inherit live-control handles from copied storage or start SSH automatically. Offer explicit resume of owned detached sessions. Closing/stopping A must not stop B; logout is visibly account-wide. Add UI acceptance screenshots in **both themes**, two same-account pages in one browser context (two systems and the same system), including active filters, background slow page, imports and permission-denied states. See document 16 and AT91–AT120.
+
+Physical process display names no longer contain a required host prefix.
+Physical diagram cards and server-nested tree items display the clean name;
+flat physical search results show separate host context for disambiguation,
+as do process details and log-source selectors. Flow endpoints are logical
+names only, independent of physical placement.
+All selections and saved references continue to use immutable IDs.

@@ -16,7 +16,7 @@ from sqlalchemy.pool import NullPool
 
 from inspector.config import DatabaseConfig, read_secret
 
-SCHEMA_REVISION = "0017_logical_topology"
+SCHEMA_REVISION = "0018_process_server_names"
 _PROBE_TIMEOUT_SECONDS = 1.0
 _DRAIN_TIMEOUT_SECONDS = 1.25
 _LOGGER = logging.getLogger(__name__)

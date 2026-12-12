@@ -76,6 +76,7 @@ async function open(page: Page, project = systemA) {
   await expect(page.getByRole('region', { name: 'Live monitor', exact: true })).toBeVisible();
 }
 async function start(page: Page, amount = 1) {
+  await page.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const processes = page.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('checkbox');
   for (let index = 0; index < amount; index += 1) await processes.nth(index).check();
   const pending = page.waitForResponse(response => response.url().endsWith('/live-sessions') && response.request().method() === 'POST');

@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applyHistoricalFilters, fillHistoricalFilters, openPreferences, setHistoricalCollectionRange, submitSignIn, systemAction } from './ui';
+import { expandInvestigationTools, applyHistoricalFilters, fillHistoricalFilters, openPreferences, setHistoricalCollectionRange, submitSignIn, systemAction } from './ui';
 import type { Topology } from '../src/topology';
 import type { Preferences } from '../src/api/types';
 import type { components } from '../src/api/schema';
@@ -108,12 +108,14 @@ for (const role of ['administrator', 'inspector'] as const) test(`${role}: relea
     if (!saved) {
       if (fixture!.phase === 'restored') throw new Error('Restored release must include a cached investigation in each System.');
       await open(page, project, 'logs');
+      await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
       const processes = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox');
       expect(await processes.count()).toBe(5); for (const process of await processes.all()) await process.check();
       await setHistoricalCollectionRange(page, { from: fixture!.from, to: fixture!.to });
       await page.getByRole('button', { name: 'Collect sources', exact: true }).click();
       await expect(page.getByTestId('collection-state')).toHaveText('completed', { timeout: 45000 });
       await expect(page.locator('.virtual-logs .log-event').first()).toBeVisible();
+      await expandInvestigationTools(page);
       await page.getByLabel('Investigation title', { exact: true }).fill(`Stage8 ${role} ${project} restore evidence`);
       await page.getByLabel('Private investigation notes', { exact: true }).fill(`Synthetic ${role}-owned disconnected investigation in ${project}.`);
       await page.getByLabel('Pin captured sources against expiry', { exact: true }).check();
@@ -133,6 +135,7 @@ for (const role of ['administrator', 'inspector'] as const) test(`${role}: relea
 test('release history uses real SFTP, literal filters, provenance, saved analysis and redacted offline exchange', async ({ page }) => {
   test.skip(fixture?.phase === 'restored', 'Restored phase deliberately keeps source SSH disconnected.');
   test.setTimeout(180000); await login(page, 'inspector'); await open(page, fixture!.project_ids[0], 'logs');
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const processes = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox'); expect(await processes.count()).toBe(5);
   for (const process of await processes.all()) await process.check();
   await setHistoricalCollectionRange(page, { from: fixture!.from, to: fixture!.to });
@@ -160,6 +163,7 @@ test('release history uses real SFTP, literal filters, provenance, saved analysi
   const detail = page.getByRole('dialog', { name: 'Event provenance and source context', exact: true }); await expect(detail.locator('.source-context li').first()).toBeVisible();
   await detail.getByLabel('Annotation for this event', { exact: true }).fill('Stage8 retained note');
   await detail.getByRole('button', { name: 'Bookmark event with context', exact: true }).click(); await expect(detail.getByRole('button', { name: 'Bookmark saved', exact: true })).toBeDisabled(); await page.keyboard.press('Escape');
+  await expandInvestigationTools(page);
   await page.getByLabel('Investigation title', { exact: true }).fill('Stage8 offline release history');
   await page.getByLabel('Private investigation notes', { exact: true }).fill('Stage8 retained note');
   await page.getByLabel('Pin captured sources against expiry', { exact: true }).check();
@@ -171,12 +175,12 @@ test('release history uses real SFTP, literal filters, provenance, saved analysi
   await exporting.getByRole('button', { name: 'Preview redacted bundle', exact: true }).click(); await expect(exporting.getByTestId('bundle-preview-document')).toContainText('[REDACTED]');
   await exporting.getByLabel('I reviewed this exact preview', { exact: true }).check(); const downloadPending = page.waitForEvent('download'); await exporting.getByRole('button', { name: 'Download previewed bundle', exact: true }).click();
   const filename = test.info().outputPath('synthetic-stage8-redacted.zip'); await (await downloadPending).saveAs(filename);
-  await open(page, fixture!.project_ids[1], 'logs'); await page.getByRole('button', { name: 'Import offline bundle', exact: true }).click();
+  await open(page, fixture!.project_ids[1], 'logs'); await expandInvestigationTools(page); await page.getByRole('button', { name: 'Import offline bundle', exact: true }).click();
   const importing = page.getByRole('dialog', { name: 'Preview offline investigation import', exact: true }); await importing.getByLabel('Investigation bundle ZIP', { exact: true }).setInputFiles(filename);
   await importing.getByRole('button', { name: 'Validate and preview bundle', exact: true }).click(); await expect(importing.getByTestId('bundle-preview-document')).toContainText('[REDACTED]');
   await importing.getByLabel('I reviewed this exact preview', { exact: true }).check(); await importing.getByRole('button', { name: 'Import private offline copy', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Private offline investigation', exact: true })).toBeVisible(); await expect(page.getByText('Offline bundle | no SSH', { exact: true })).toBeVisible();
-  await page.goto(savedURL); await expect(page.getByLabel('Private investigation notes', { exact: true })).toHaveValue('Stage8 retained note'); await screenshot(page, 'release-saved-analysis');
+  await expect(page.locator('.investigation-disclosure > summary')).toContainText('Private offline investigation'); await expect(page.getByText('Offline bundle | no SSH', { exact: true })).toBeVisible();
+  await page.goto(savedURL); await expandInvestigationTools(page); await expect(page.getByLabel('Private investigation notes', { exact: true })).toHaveValue('Stage8 retained note'); await screenshot(page, 'release-saved-analysis');
 });
 
 test('release Administrator imports direct INI into A and companion YAML ZIP into B', async ({ page }) => {
@@ -228,6 +232,7 @@ test('release proxy supports ten live SFTP subscriptions and independent same-ac
   test.setTimeout(180000); await login(page, 'inspector');
   async function start(current: Page, project: string, count = 5) {
     await open(current, project, 'logs'); await current.getByRole('button', { name: 'Live monitor', exact: true }).click();
+    await current.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
     const processes = current.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('checkbox');
     for (const process of (await processes.all()).slice(0, count)) await process.check();
     const pending = current.waitForResponse(response => response.url().endsWith('/live-sessions') && response.request().method() === 'POST'); await current.getByRole('button', { name: count > 1 ? 'Monitor selected' : 'Monitor', exact: true }).click(); const response = await pending; expect(response.status()).toBe(202);

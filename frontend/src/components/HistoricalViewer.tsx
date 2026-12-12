@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ApiError, message, request, write } from '../api/client';
 import type { components } from '../api/schema';
 import type { Config } from '../topology';
-import { EmptyState, ErrorNotice, Icon, Modal } from './Common';
+import { SystemId, EmptyState, ErrorNotice, Icon, Modal } from './Common';
 import HistoricalFiltersDialog, { type HistoricalFilterDraft } from './HistoricalFiltersDialog';
 import UtcDateTimeInput from './UtcDateTimeInput';
 import InvestigationPinDialog from './InvestigationPinDialog';
@@ -15,6 +15,7 @@ import EventBookmark from './EventBookmark';
 import { VirtualLog } from './HistoricalLogTable';
 import HistoricalProcessPanes from './HistoricalProcessPanes';
 import ProcessVisibilityMenu from './ProcessVisibilityMenu';
+import ProcessSelection from './ProcessSelection';
 
 type Plan = components['schemas']['HistoricalPlanResponse'];
 type Job = components['schemas']['HistoricalJobResponse'];
@@ -38,10 +39,10 @@ function visibleQuery(scope: Query, ids: string[]): Query {
 
 function bytes(value: number) { return value < 1024 ? `${value} B` : value < 1048576 ? `${(value / 1024).toFixed(1)} KiB` : `${(value / 1048576).toFixed(1)} MiB`; }
 
-export default function HistoricalViewer({ projectId, config, workspaceId, selection, archived, historicalDemoEnabled, investigationId, onOpen, onCaptureChange }: {
+export default function HistoricalViewer({ projectId, config, workspaceId, selection, archived, historicalDemoEnabled, investigationId, visible = true, onOpen, onCaptureChange }: {
   projectId: string; config: Config; workspaceId?: string; selection: { ids: string[]; version: number }; archived: boolean;
   historicalDemoEnabled: boolean;
-  investigationId?: string; onOpen: (id?: string) => void; onCaptureChange: (active: boolean) => void;
+  investigationId?: string; visible?: boolean; onOpen: (id?: string) => void; onCaptureChange: (active: boolean) => void;
 }) {
   const { t } = useI18n();
   const base = `/projects/${encodeURIComponent(projectId)}`;
@@ -70,6 +71,8 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
   const resultsPanel = useRef<HTMLDialogElement>(null); const fullScreenButton = useRef<HTMLButtonElement>(null);
   const columnMenu = useRef<HTMLDetailsElement>(null);
   const [savedWorkspace, setSavedWorkspace] = useState<InvestigationWorkspace | null>(null);
+  const [investigationExpanded, setInvestigationExpanded] = useState(false);
+  const pendingReview = useRef<string | null>(null);
   const [offline, setOffline] = useState<OfflineInvestigation | null>(null);
   const [pageSize, setPageSize] = useState(0);
   const [previous, setPrevious] = useState<(string | null)[]>([]); const [pageNumber, setPageNumber] = useState(1);
@@ -134,11 +137,12 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     void Promise.all([
       request<{ project_id: string; items: Job[] }>(`${base}/investigations`),
       request<OfflineList>(`${base}/bundle-investigations`),
-    ]).then(([value, imported]) => { if (alive.current && version === recentVersion.current && value.project_id === projectId && imported.project_id === projectId) setRecent([...value.items, ...imported.items.filter(item => item.project_id === projectId).map(item => item.job)]); }).catch((cause: unknown) => { if (alive.current && version === recentVersion.current) setError(message(cause)); });
+    ]).then(([value, imported]) => { if (alive.current && version === recentVersion.current && value.project_id === projectId && imported.project_id === projectId) setRecent([...value.items, ...imported.items.filter(item => item.project_id === projectId).map(item => item.job)]); }).catch((cause: unknown) => { if (alive.current && version === recentVersion.current) setError(message(cause, t)); });
   }, [base, projectId]);
   useEffect(() => { refreshRecent(); }, [refreshRecent]);
   useEffect(() => {
     if (!investigationId) return;
+    if (pendingReview.current !== investigationId) pendingReview.current = null;
     let current = true;
     queryVersion.current += 1; contextVersion.current += 1;
     planVersion.current += 1; setPlan(null);
@@ -174,7 +178,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
           restoredQuery.current = { process_ids: state.process_ids, from: state.from, to: state.to, filter: state.filter, per_process_filters: state.per_process_filters, limit: 200, cursor: null, lane: 'events' };
         }
         setResults(null); setApplied(null); setPrevious([]);
-      } catch (cause) { if (current) setError(message(cause)); }
+      } catch (cause) { if (current) setError(message(cause, t)); }
       finally { if (current) setBusy(''); }
     };
     void open();
@@ -196,7 +200,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
           if (!current || value.investigation_id !== selectedInvestigation.current || workspace.project_id !== projectId || workspace.investigation_id !== value.investigation_id) return;
           setJob(value); updateWorkspace(workspace); refreshRecent();
         }
-      } catch (cause) { if (current) { setError(message(cause)); timer = window.setTimeout(() => { void poll(); }, 2000); } }
+      } catch (cause) { if (current) { setError(message(cause, t)); timer = window.setTimeout(() => { void poll(); }, 2000); } }
     };
     timer = window.setTimeout(() => { void poll(); }, 250);
     return () => { current = false; window.clearTimeout(timer); };
@@ -215,6 +219,26 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     });
     return () => { current = false; };
   }, [projectId, investigationId, job?.investigation_id, job?.status]);
+
+  // Only the first loaded results of a collection started in this page
+  // request a review jump. Reopening, refiltering and pagination do not.
+  useLayoutEffect(() => {
+    if (!job || pendingReview.current !== job.investigation_id || active ||
+        (investigationId && investigationId !== job.investigation_id)) return;
+    if (!['completed', 'partial'].includes(job.status)) {
+      pendingReview.current = null;
+      return;
+    }
+    if (!visible || loadingResults || !results || !applied) return;
+    const panel = resultsPanel.current;
+    if (!panel?.getClientRects().length) return;
+    pendingReview.current = null;
+    // A user who explicitly opened the investigation tools or a modal
+    // during collection should not have their ongoing work interrupted.
+    if (!investigationExpanded && !fullScreen && !details && !filtersOpen && !pinOpen) {
+      panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [job, active, investigationId, visible, loadingResults, results, applied, investigationExpanded, fullScreen, details, filtersOpen, pinOpen]);
 
   function scope(): Scope {
     if (!workspaceId) throw new Error('An active page workspace is required to collect. Reopen this system and retry.');
@@ -322,7 +346,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     const version = ++planVersion.current;
     setBusy('Planning sources'); setError(''); setPlan(null);
     try { const input = scope(); const value = await write<Plan>(`${base}/collections/plan`, input); if (alive.current && version === planVersion.current && value.project_id === projectId) setPlan(value); }
-    catch (cause) { if (alive.current) setError(message(cause)); } finally { if (alive.current) setBusy(''); }
+    catch (cause) { if (alive.current) setError(message(cause, t)); } finally { if (alive.current) setBusy(''); }
   }
   async function start() {
     if (active || busy) return;
@@ -335,19 +359,20 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
       const value = await write<Job>(`${base}/collections`, input);
       if (alive.current && value.project_id === projectId) {
         queryVersion.current += 1; contextVersion.current += 1;
+        setInvestigationExpanded(false); pendingReview.current = value.investigation_id;
         selectedInvestigation.current = value.investigation_id; automaticallyLoaded.current = null;
         createdDraft.current = { id: value.investigation_id, query: draft, layout };
         setFrom(input.from); setTo(input.to); setFilter(draft.filter!); setProcessFilters({});
         setJob(value); setSavedWorkspace(null); setOffline(null); setResults(null); setApplied(null); setQueryScope(null); setShownProcessIds(null); setMarkedEvents({}); setPinOpen(false); setPrevious([]); setDetails(null); setContext(null); setDeleteTarget(null); setLoadingResults(false); setLane('events');
         onOpen(value.investigation_id); refreshRecent();
       }
-    } catch (cause) { if (alive.current) setError(message(cause)); } finally { if (alive.current) setBusy(''); }
+    } catch (cause) { if (alive.current) setError(message(cause, t)); } finally { if (alive.current) setBusy(''); }
   }
   async function cancel() {
     if (!job) return;
     setBusy('Cancelling collection'); setError('');
     try { const value = await write<Job>(`${base}/jobs/${encodeURIComponent(job.job_id)}/cancel`); if (alive.current && value.project_id === projectId) setJob(value); }
-    catch (cause) { if (alive.current) setError(message(cause)); } finally { if (alive.current) setBusy(''); }
+    catch (cause) { if (alive.current) setError(message(cause, t)); } finally { if (alive.current) setBusy(''); }
   }
   async function removeCollection() {
     if (!deleteTarget || busy || runningStates.has(deleteTarget.status)) return;
@@ -368,10 +393,11 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
         onOpen();
       }
       refreshRecent();
-    } catch (cause) { if (alive.current) setError(message(cause)); } finally { if (alive.current) setBusy(''); }
+    } catch (cause) { if (alive.current) setError(message(cause, t)); } finally { if (alive.current) setBusy(''); }
   }
   async function query(input?: Query, nextLane = lane, nextPage = 1, history: (string | null)[] = [], initialJob?: Job, view?: QueryView) {
     if (!job || job.investigation_id !== selectedInvestigation.current) return false;
+    if (!initialJob) pendingReview.current = null;
     const investigation = job.investigation_id;
     const version = ++queryVersion.current; setLoadingResults(true); setError('');
     try {
@@ -391,7 +417,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
       return false;
     } catch (cause) {
       if (alive.current && version === queryVersion.current) {
-        setError(message(cause));
+        setError(message(cause, t));
         if (view && 'previousVisibleIds' in view) setShownProcessIds(view.previousVisibleIds ?? null);
       }
       return false;
@@ -406,7 +432,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
         offline ? Promise.resolve(null) : request<SourceDetails>(`${base}/investigations/${encodeURIComponent(job.investigation_id)}/sources/${encodeURIComponent(event.source.source_revision_id)}/provenance`),
       ]);
       if (alive.current && version === contextVersion.current && value.project_id === projectId && value.items.every(item => item.event.project_id === projectId)) { setContext(value); if (source?.project_id === projectId && source.investigation_id === job.investigation_id) setSourceDetails(source); }
-    } catch (cause) { if (alive.current && version === contextVersion.current) setError(message(cause)); } finally { if (alive.current && version === contextVersion.current) setContextBusy(false); }
+    } catch (cause) { if (alive.current && version === contextVersion.current) setError(message(cause, t)); } finally { if (alive.current && version === contextVersion.current) setContextBusy(false); }
   }
   async function download(event: LogEvent) {
     if (!job || event.project_id !== projectId) return;
@@ -415,7 +441,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
       const value = await write<components['schemas']['HistoricalDownloadResponse']>(`${base}/investigations/${encodeURIComponent(job.investigation_id)}/sources/${encodeURIComponent(event.source.source_revision_id)}/download`);
       if (!alive.current || value.project_id !== projectId || !value.url.startsWith(`/api/v1${base}/downloads/`)) return;
       const link = document.createElement('a'); link.href = value.url; link.download = event.source.source_revision_id; link.click();
-    } catch (cause) { if (alive.current) setError(message(cause)); }
+    } catch (cause) { if (alive.current) setError(message(cause, t)); }
   }
   function afterCacheExpired() {
     const investigation = selectedInvestigation.current;
@@ -423,10 +449,10 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     void query(); refreshRecent();
     void request<Job>(`${base}/investigations/${encodeURIComponent(investigation)}`).then(value => {
       if (alive.current && selectedInvestigation.current === investigation && value.project_id === projectId && value.investigation_id === investigation) setJob(value);
-    }).catch((cause: unknown) => { if (alive.current && selectedInvestigation.current === investigation) setError(message(cause)); });
+    }).catch((cause: unknown) => { if (alive.current && selectedInvestigation.current === investigation) setError(message(cause, t)); });
   }
   const invalidatePlan = () => { planVersion.current += 1; setPlan(null); };
-  const systemLabel = `${config.project.name} (${projectId})`;
+  const systemLabel = config.project.name;
   const displayedProcesses = offline ? [...new Map(offline.document.events.map(event => [event.process_id, { id: event.process_id, name: event.process_name_snapshot, server_id: event.server_id, host: event.server_name_snapshot }])).values()] : config.processes.map(process => ({ ...process, host: config.servers.find(server => server.id === process.server_id)?.name ?? '' }));
   const collectedProcesses = (job?.process_ids ?? []).map(id => {
     const process = displayedProcesses.find(item => item.id === id);
@@ -439,7 +465,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     {error && !fullScreen && !details && <ErrorNotice>{systemLabel}: {t(error)}</ErrorNotice>}
     {pendingCleanup.map(id => <div className="notice history-warning" role="status" key={`${projectId}:${id}`}><span>{systemLabel}{t(": Collection")} <code>{id}</code> {t("was deleted. Cleanup of its captured files is still pending.")}</span><button title={t("Hide this collection cleanup notice.")} aria-label={t('Dismiss cleanup notice for collection {id}', { id })} onClick={() => setPendingCleanup(current => current.filter(value => value !== id))}>{t("Dismiss")}</button></div>)}
     <div className="history-setup">
-      <fieldset className="history-processes" disabled={active || !!busy || !!offline}><legend>{offline ? t("Imported process snapshots") : t("Configured processes")}</legend>{!offline && <p className="muted">{t('Choose processes for the next collection. The current collection keeps its original process list.')}</p>}{displayedProcesses.length ? displayedProcesses.map(process => <label className="checkbox-label" title={process.id} key={`${projectId}:${process.id}`}><input type="checkbox" data-process-id={process.id} checked={processIds.includes(process.id)} onChange={event => { setProcessIds(current => event.target.checked ? [...current, process.id] : current.filter(id => id !== process.id)); invalidatePlan(); }} /> <span>{process.host}: {process.name}</span></label>) : <p className="muted">{t("This system has no configured processes.")}</p>}</fieldset>
+      <ProcessSelection key={selection.version} title={offline ? t("Imported process snapshots") : t("Configured processes")} processes={displayedProcesses.map(process => ({ id: process.id, label: `${process.host}: ${process.name}` }))} selectedIds={processIds} disabled={active || !!busy || !!offline} onToggle={(id, checked) => { setProcessIds(current => checked ? [...current, id] : current.filter(value => value !== id)); invalidatePlan(); }} help={!offline ? t('Choose processes for the next collection. The current collection keeps its original process list.') : undefined} />
       <div className="history-controls">
         <fieldset className="history-filter-fields" disabled={active || !!busy || !!offline}><legend>{t('Collection time range')}</legend><div className="form-grid">
           <UtcDateTimeInput bound="From" value={collectionFrom} onChange={value => { setCollectionFrom(value); invalidatePlan(); }} />
@@ -448,10 +474,10 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
         {historicalDemoEnabled && <label className="history-transport">{t("Collection transport")}<select aria-label={t("Collection transport")} value={transport} disabled={active || !!busy} onChange={event => { setTransport(event.target.value as 'local_demo' | 'ssh'); invalidatePlan(); }}><option value="local_demo">{t("Synthetic local fixtures")}</option><option value="ssh">{t("Approved SSH/SFTP")}</option></select></label>}<div className="history-plan-actions"><button title={t("Preview the sources and scan budget for this collection.")} onClick={() => { void preview(); }} disabled={!!busy || active || archived || !workspaceId || !!offline}>{t("Preview collection plan")}</button><button title={t("Collect logs for the selected processes and UTC range.")} className="primary" onClick={() => { void start(); }} disabled={!!busy || active || archived || !workspaceId || !!offline}>{t("Collect sources")}</button><span role="status">{t(busy)}</span></div>{archived && <p className="muted">{t("Archived system: retained collections remain readable.")}</p>}
       </div>
     </div>
-    {plan && <section className="history-plan" aria-label={t("Collection plan")}><div className="panel-heading"><h3>{t("Collection plan ·")} {config.project.name}</h3><strong>{plan.source_count} {t("sources · approximately")} {bytes(plan.estimated_bytes)}</strong></div>{plan.demo_mode ? <p className="demo-label">{t("SYNTHETIC LOCAL FIXTURES")}</p> : <p className="muted">{t("Approved SSH/SFTP · read-only remote collection")}</p>}<p>{t("Scans retain raw events for later refiltering and source context. Candidate date coverage is unproven until scanned.")}</p>{plan.warnings.map((warning, index) => <p className="history-warning" key={index}>{warning}</p>)}<ul>{plan.sources.map(source => <li key={`${projectId}:${source.source_revision_id}`}><code>{source.remote_path}</code><span>{source.process_id} · {source.kind} · {bytes(source.estimated_bytes)}</span></li>)}</ul></section>}
+    {plan && <section className="history-plan" aria-label={t("Collection plan")}><div className="panel-heading"><h3>{t("Collection plan ·")} {config.project.name}</h3><strong>{plan.source_count} {t("sources · approximately")} {bytes(plan.estimated_bytes)}</strong></div>{plan.demo_mode ? <p className="demo-label">{t("SYNTHETIC LOCAL FIXTURES")}</p> : <p className="muted">{t("Approved SSH/SFTP · read-only remote collection")}</p>}<p>{t("Scans retain raw events for later refiltering and source context. Candidate date coverage is unproven until scanned.")}</p>{plan.warnings.filter(warning => warning !== 'SOURCE_NOT_FOUND').map((warning, index) => <p className="history-warning" key={index}>{warning}</p>)}<SourceFailureWarnings sources={plan.sources} config={config} /><ul>{plan.sources.filter(source => !source.error_code).map(source => <li key={`${projectId}:${source.source_revision_id}`}><code>{source.remote_path}</code><span>{source.process_id} · {source.kind} · {bytes(source.estimated_bytes)}</span></li>)}</ul></section>}
     {recent.length > 0 && <label className="history-recent">{t("Open your retained collection")}<select aria-label={t("Open your retained collection")} value={job?.investigation_id ?? ''} disabled={!!busy || active} onChange={event => { if (event.target.value) onOpen(event.target.value); }}><option value="">{t("Choose a collection…")}</option>{recent.map(item => <option key={`${projectId}:${item.investigation_id}`} value={item.investigation_id}>{item.investigation_id.slice(0, 12)} · {t(item.status)} · {item.event_count} {t("events")}</option>)}</select></label>}
-    {job && <section className="history-status" aria-label={t("Collection progress")}><div className="panel-heading"><h3>{config.project.name} {t("· Collection")} <span data-testid="collection-state">{t(job.status)}</span></h3>{active ? <button title={t("Request cancellation of this collection.")} onClick={() => { void cancel(); }} disabled={!!busy || job.status === 'cancel_requested'}>{t("Cancel collection")}</button> : <button title={t("Review deletion of this retained collection.")} className="danger-button" onClick={() => setDeleteTarget(job)} disabled={!!busy || !!offline}>{t("Delete collection")}</button>}<code data-testid="investigation-id">{job.investigation_id}</code></div><progress aria-label={t("Scanned sources")} value={job.scanned_sources} max={Math.max(job.source_count, 1)} /><p aria-live="polite">{job.scanned_sources} / {job.source_count} {t("sources scanned ·")} {job.event_count} {t("indexed events ·")} {job.parse_issue_count} {t("parse issues ·")} {bytes(job.downloaded_bytes)} {t("read ·")} {bytes(job.expanded_bytes)} {t("expanded")}</p><p className="coverage-label">{t("Coverage:")} <strong>{t(job.coverage_status)}</strong>{t(". Observed first/last timestamps do not establish continuous coverage.")}</p>{job.errors.map((issue, index) => <p className="history-warning" key={index}>{typeof issue === 'string' ? issue : JSON.stringify(issue)}</p>)}<details><summary title={t("Show coverage and errors for each collected source.")}>{t("Per-source coverage and failures")}</summary><div className="coverage-table">{job.coverage.map(source => <div key={`${projectId}:${source.source_revision_id}`}><code>{source.remote_path}</code><span>{source.process_id} · {t(source.status)} · {source.events} {t("events ·")} {bytes(source.bytes)} {t("| byte [")}{source.byte_start}, {source.byte_end})</span>{source.checksum && <code>{t("SHA-256")} {source.checksum}</code>}{source.error_code && <strong>{source.error_code}</strong>}</div>)}</div></details></section>}
-    <InvestigationTools projectId={projectId} systemName={config.project.name} investigationId={job?.investigation_id} workspace={savedWorkspace} offline={offline} queryDraft={queryDraft} layout={layout} onWorkspace={updateWorkspace} onExpired={afterCacheExpired} onInspect={(event, input) => { void inspect(event, input); }} onOpen={id => { refreshRecent(); onOpen(id); }} onViewPin={viewPin} />
+    {job && <section className="history-status" aria-label={t("Collection progress")}><div className="panel-heading"><h3>{config.project.name} {t("· Collection")} <span data-testid="collection-state">{t(job.status)}</span></h3>{active ? <button title={t("Request cancellation of this collection.")} onClick={() => { void cancel(); }} disabled={!!busy || job.status === 'cancel_requested'}>{t("Cancel collection")}</button> : <button title={t("Review deletion of this retained collection.")} className="danger-button" onClick={() => setDeleteTarget(job)} disabled={!!busy || !!offline}>{t("Delete collection")}</button>}<code data-testid="investigation-id">{job.investigation_id}</code></div><progress aria-label={t("Scanned sources")} value={job.scanned_sources} max={Math.max(job.source_count, 1)} /><p aria-live="polite">{job.scanned_sources} / {job.source_count} {t("sources scanned ·")} {job.event_count} {t("indexed events ·")} {job.parse_issue_count} {t("parse issues ·")} {bytes(job.downloaded_bytes)} {t("read ·")} {bytes(job.expanded_bytes)} {t("expanded")}</p><p className="coverage-label">{t("Coverage:")} <strong>{t(job.coverage_status)}</strong>{t(". Observed first/last timestamps do not establish continuous coverage.")}</p>{job.errors.filter(issue => !job.coverage.some(source => source.error_code === issue)).map((issue, index) => <p className="history-warning" key={index}>{typeof issue === 'string' ? issue : JSON.stringify(issue)}</p>)}<SourceFailureWarnings sources={job.coverage} config={config} /><details><summary title={t("Show coverage and errors for each collected source.")}>{t("Per-source coverage and failures")}</summary><div className="coverage-table">{job.coverage.map(source => <div key={`${projectId}:${source.source_revision_id}`}><code>{source.remote_path}</code><span>{source.server_name ?? config.servers.find(server => server.id === config.processes.find(process => process.id === source.process_id)?.server_id)?.name ?? t("Unavailable server")}: {source.process_name ?? config.processes.find(process => process.id === source.process_id)?.name ?? source.process_id} · {t(source.status)} · {source.events} {t("events ·")} {bytes(source.bytes)} {t("| byte [")}{source.byte_start}, {source.byte_end})</span>{source.checksum && <code>{t("SHA-256")} {source.checksum}</code>}{source.error_code && <strong>{source.error_code}</strong>}</div>)}</div></details></section>}
+    <InvestigationTools projectId={projectId} systemName={config.project.name} investigationId={job?.investigation_id} workspace={savedWorkspace} offline={offline} queryDraft={queryDraft} layout={layout} expanded={investigationExpanded} onExpanded={setInvestigationExpanded} onWorkspace={updateWorkspace} onExpired={afterCacheExpired} onInspect={(event, input) => { void inspect(event, input); }} onOpen={id => { refreshRecent(); onOpen(id); }} onViewPin={viewPin} />
 
     <dialog open ref={resultsPanel} className={`history-results ${fullScreen ? 'history-results-fullscreen' : ''}`} role={fullScreen ? 'dialog' : 'region'} aria-label={t("Event results")} onCancel={event => { event.preventDefault(); setFullScreen(false); }}>
     <div className="history-results-heading">
@@ -480,7 +506,7 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     </div>
     {modifyingPin && <p className="history-time-help" role="status">{t('Modifying pin selection')}: {modifyingPin.description || t('Pin · {count} logs', { count: modifyingPin.bookmark_ids.length })} <button type="button" title={t("Cancel changes to this pin selection and clear the marks.")} onClick={() => { setModifyingPin(undefined); setMarkedEvents({}); }}>{t('Cancel modification')}</button></p>}
     {error && fullScreen && !details && <ErrorNotice>{systemLabel}: {t(error)}</ErrorNotice>}
-    {results && <div className="history-result-summary" role="status"><span>{config.project.name} · {projectId}</span>{layout === 'merged' && <strong data-testid="match-count">{!visiblePaneIds.length ? 0 : mergedScopeMatches ? results.matched_count ?? t("Count unknown") : t("Count unknown")} {lane === 'diagnostic' ? t("diagnostic records") : t("matches")}</strong>}<span>{layout === 'merged' && <>{mergedEvents.length} {t("rows on page")} {pageNumber} </>}{t("· snapshot")} {results.source_snapshot_revision}{results.partial ? t(" · Partial coverage") : ''}</span>{loadingResults && <span>{t("Applying query…")}</span>}</div>}
+    {results && <div className="history-result-summary" role="status"><span title={projectId}>{config.project.name}</span>{layout === 'merged' && <strong data-testid="match-count">{!visiblePaneIds.length ? 0 : mergedScopeMatches ? results.matched_count ?? t("Count unknown") : t("Count unknown")} {lane === 'diagnostic' ? t("diagnostic records") : t("matches")}</strong>}<span>{layout === 'merged' && <>{mergedEvents.length} {t("rows on page")} {pageNumber} </>}{t("· snapshot")} {results.source_snapshot_revision}{results.partial ? t(" · Partial coverage") : ''}</span>{loadingResults && <span>{t("Applying query…")}</span>}</div>}
     {job && <p className="history-time-help">{t('Collected UTC [')}{formatUtcTimestamp(job.from)}, {formatUtcTimestamp(job.to)})</p>}
     {job && <div className="history-time-help" role="group" aria-label={t('Collected processes')}><strong>{t('Collected processes')}:</strong> {collectedProcesses.map((process, index) => <span key={`${projectId}:${process.id}`} title={process.id}>{index > 0 ? ', ' : ''}{process.host ? `${process.host}: ` : ''}{process.name}</span>)}</div>}
     {applied && <p className="history-time-help">{t("Displayed UTC [")}{formatUtcTimestamp(applied.from)}, {formatUtcTimestamp(applied.to)}) · {applied.filter?.include?.length ?? 0} {t("include /")} {applied.filter?.exclude?.length ?? 0} {t("exclude terms ·")} {applied.filter?.case_sensitive ? t("Case sensitive") : t("Unicode casefold")}{t(". Edit controls and apply to replace this query.")}</p>}
@@ -495,9 +521,26 @@ export default function HistoricalViewer({ projectId, config, workspaceId, selec
     {filtersOpen && job && <HistoricalFiltersDialog initial={{ from, to, filter, per_process_filters: processFilters }} processOptions={collectedProcesses} bounds={{ from: job.from, to: job.to }} busy={loadingResults} error={error} onApply={applyFilters} onClose={() => { setFiltersOpen(false); setError(''); }} />}
     {pinChoiceOpen && <Modal title={t('Update the pin or create a new one?')} onClose={() => setPinChoiceOpen(false)}><div className="form-actions"><button type="button" title={t("Close this choice and keep the selected log entries.")} onClick={() => setPinChoiceOpen(false)}>{t('Cancel')}</button><button type="button" title={t("Create a separate pin from the selected log entries.")} onClick={() => openSelectedPin(false)}>{t('Create a new pin')}</button><button type="button" title={t("Replace the existing pin with the selected log entries.")} className="primary" onClick={() => openSelectedPin(true)}>{t('Update the pin')}</button></div></Modal>}
     {pinOpen && job && savedWorkspace && <InvestigationPinDialog key={`${projectId}:${job.investigation_id}:${viewedPin?.id ?? 'new'}`} projectId={projectId} systemName={config.project.name} investigationId={job.investigation_id} workspace={savedWorkspace} offline={!!offline} entries={pinEntries ?? Object.values(markedEvents)} pin={viewedPin} allowDelete={!!viewedPin && pinEntries !== null} replaceSelection={!!viewedPin && pinEntries === null} onModify={savedWorkspace.availability !== 'unavailable' ? modifyPin : undefined} onSaved={afterPinSaved} onClose={() => setPinOpen(false)} />}
-    {deleteTarget && <Modal title={t("Delete retained collection")} onClose={() => { if (!busy) setDeleteTarget(null); }}><p className="target-system">{t("System:")} <strong>{config.project.name}</strong><code>{projectId}</code></p><p>{t("Collection:")} <code>{deleteTarget.investigation_id}</code></p><p>{t("Permanently delete this retained collection and its indexed events, source context and captured-source downloads. Other collections and remote log files remain available.")}</p><p>{t("This cannot be undone.")}</p>{error && <ErrorNotice>{t(error)}</ErrorNotice>}<div className="form-actions"><button title={t("Close this dialog and keep the retained collection.")} disabled={!!busy} onClick={() => setDeleteTarget(null)}>{t("Keep collection")}</button><button title={t("Permanently delete this collection and its captured data.")} className="danger-button" disabled={!!busy} onClick={() => { void removeCollection(); }}>{busy === 'Deleting collection' ? t("Deleting…") : t("Delete collection")}</button></div></Modal>}
-    {details && <Modal title={t("Event provenance and source context")} onClose={() => { setDetails(null); contextVersion.current += 1; }}><p className="target-system">{t("System:")} <strong>{config.project.name}</strong><code>{projectId}</code></p><p>{details.server_name_snapshot} / {details.process_name_snapshot}</p>{error && <ErrorNotice>{t(error)}</ErrorNotice>}<pre className="event-raw">{details.raw_line}</pre>{details.parse_status === 'oversized_line' && <p className="history-warning">{t("This line exceeded the configured limit. The displayed text is a bounded preview; its full literal match is unknown. The captured source download preserves the original bytes when complete.")}</p>}<dl className="provenance"><div><dt>{t("Event ID")}</dt><dd><code>{details.event_id}</code></dd></div><div><dt>{t("UTC / parse status")}</dt><dd>{details.timestamp_utc ? formatUtcTimestamp(details.timestamp_utc) : t("Unknown timestamp")} · {t(details.parse_status)}</dd></div><div><dt>{t("Original timestamp")}</dt><dd><code>{details.timestamp_original ?? t("Not parsed")}</code></dd></div><div><dt>{t("Source revision")}</dt><dd><code>{details.source.source_revision_id}</code></dd></div><div><dt>{t("Original path / member")}</dt><dd><code>{details.source.remote_path}{details.source.archive_member ? ` :: ${t('Archive member {name} (ordinal {ordinal})', { name: details.source.archive_member, ordinal: details.source.member_ordinal ?? '?' })}` : ''}</code></dd></div><div><dt>{t("Physical position")}</dt><dd>{t("Line")} {details.source.line_number ?? t("unknown")} {t("· byte [")}{details.source.byte_start}, {details.source.byte_end})</dd></div><div><dt>{t("Content SHA-256")}</dt><dd><code>{details.source.content_sha256}</code></dd></div></dl><SourceCoverageDetails value={sourceDetails} /><div className="history-context-heading"><h3>{t("Source-order context")}</h3><button title={t("Download the retained original bytes of this log source.")} disabled={!!offline} onClick={() => { void download(details); }}>{t("Download captured source")}</button><button title={t("Copy the original log line with its system and process labels.")} onClick={() => { void navigator.clipboard.writeText(`[System: ${systemLabel}] [${details.server_name_snapshot}/${details.process_name_snapshot}] ${details.raw_line}`).then(() => setCopied(true)).catch(() => setError('Clipboard access failed. Select and copy the original text above.')); }}>{copied ? t("Copied") : t("Copy event text")}</button></div><p className="muted">{t("Five physical lines before/after in the same source member, independent of the merged ordering. Context does not increase match totals.")}</p>{contextBusy && <p role="status">{t("Loading source context…")}</p>}{savedWorkspace && detailsQuery && job && <EventBookmark key={`${projectId}:${job.investigation_id}:${details.event_id}`} projectId={projectId} investigationId={job.investigation_id} offline={!!offline} workspace={savedWorkspace} event={details} query={detailsQuery} onWorkspace={updateWorkspace} />}<ol className="source-context">{context?.items.map(item => <li className={item.is_anchor ? 'context-anchor' : ''} key={`${projectId}:${item.event.event_id}`}><div><strong>{item.is_anchor ? t("Selected event") : t("Context")}</strong><span>{t("line")} {item.event.source.line_number ?? '?'}{item.outside_time_bounds ? t(" · Outside time bounds") : ''}{item.matches_filter === null ? t(" | Literal match unknown (truncated record)") : !item.matches_filter ? t(" · Outside literal filter") : ''}{item.event.timestamp_utc === null ? t(" · Unknown timestamp") : ''}</span></div><pre>{item.event.raw_line}</pre></li>)}</ol></Modal>}
+    {deleteTarget && <Modal title={t("Delete retained collection")} onClose={() => { if (!busy) setDeleteTarget(null); }}><p className="target-system">{t("System:")} <strong>{config.project.name}</strong><SystemId id={projectId} /></p><p>{t("Collection:")} <code>{deleteTarget.investigation_id}</code></p><p>{t("Permanently delete this retained collection and its indexed events, source context and captured-source downloads. Other collections and remote log files remain available.")}</p><p>{t("This cannot be undone.")}</p>{error && <ErrorNotice>{t(error)}</ErrorNotice>}<div className="form-actions"><button title={t("Close this dialog and keep the retained collection.")} disabled={!!busy} onClick={() => setDeleteTarget(null)}>{t("Keep collection")}</button><button title={t("Permanently delete this collection and its captured data.")} className="danger-button" disabled={!!busy} onClick={() => { void removeCollection(); }}>{busy === 'Deleting collection' ? t("Deleting…") : t("Delete collection")}</button></div></Modal>}
+    {details && <Modal title={t("Event provenance and source context")} onClose={() => { setDetails(null); contextVersion.current += 1; }}><p className="target-system">{t("System:")} <strong>{config.project.name}</strong><SystemId id={projectId} /></p><p>{details.server_name_snapshot} / {details.process_name_snapshot}</p>{error && <ErrorNotice>{t(error)}</ErrorNotice>}<pre className="event-raw">{details.raw_line}</pre>{details.parse_status === 'oversized_line' && <p className="history-warning">{t("This line exceeded the configured limit. The displayed text is a bounded preview; its full literal match is unknown. The captured source download preserves the original bytes when complete.")}</p>}<dl className="provenance"><div><dt>{t("Event ID")}</dt><dd><code>{details.event_id}</code></dd></div><div><dt>{t("UTC / parse status")}</dt><dd>{details.timestamp_utc ? formatUtcTimestamp(details.timestamp_utc) : t("Unknown timestamp")} · {t(details.parse_status)}</dd></div><div><dt>{t("Original timestamp")}</dt><dd><code>{details.timestamp_original ?? t("Not parsed")}</code></dd></div><div><dt>{t("Source revision")}</dt><dd><code>{details.source.source_revision_id}</code></dd></div><div><dt>{t("Original path / member")}</dt><dd><code>{details.source.remote_path}{details.source.archive_member ? ` :: ${t('Archive member {name} (ordinal {ordinal})', { name: details.source.archive_member, ordinal: details.source.member_ordinal ?? '?' })}` : ''}</code></dd></div><div><dt>{t("Physical position")}</dt><dd>{t("Line")} {details.source.line_number ?? t("unknown")} {t("· byte [")}{details.source.byte_start}, {details.source.byte_end})</dd></div><div><dt>{t("Content SHA-256")}</dt><dd><code>{details.source.content_sha256}</code></dd></div></dl><SourceCoverageDetails value={sourceDetails} /><div className="history-context-heading"><h3>{t("Source-order context")}</h3><button title={t("Download the retained original bytes of this log source.")} disabled={!!offline} onClick={() => { void download(details); }}>{t("Download captured source")}</button><button title={t("Copy the original log line with its system and process labels.")} onClick={() => { void navigator.clipboard.writeText(`[System: ${systemLabel}] [${details.server_name_snapshot}/${details.process_name_snapshot}] ${details.raw_line}`).then(() => setCopied(true)).catch(() => setError('Clipboard access failed. Select and copy the original text above.')); }}>{copied ? t("Copied") : t("Copy event text")}</button></div><p className="muted">{t("Five physical lines before/after in the same source member, independent of the merged ordering. Context does not increase match totals.")}</p>{contextBusy && <p role="status">{t("Loading source context…")}</p>}{savedWorkspace && detailsQuery && job && <EventBookmark key={`${projectId}:${job.investigation_id}:${details.event_id}`} projectId={projectId} investigationId={job.investigation_id} offline={!!offline} workspace={savedWorkspace} event={details} query={detailsQuery} onWorkspace={updateWorkspace} />}<ol className="source-context">{context?.items.map(item => <li className={item.is_anchor ? 'context-anchor' : ''} key={`${projectId}:${item.event.event_id}`}><div><strong>{item.is_anchor ? t("Selected event") : t("Context")}</strong><span>{t("line")} {item.event.source.line_number ?? '?'}{item.outside_time_bounds ? t(" · Outside time bounds") : ''}{item.matches_filter === null ? t(" | Literal match unknown (truncated record)") : !item.matches_filter ? t(" · Outside literal filter") : ''}{item.event.timestamp_utc === null ? t(" · Unknown timestamp") : ''}</span></div><pre>{item.event.raw_line}</pre></li>)}</ol></Modal>}
   </section>;
+}
+
+function SourceFailureWarnings({ sources, config }: { sources: { source_revision_id: string; process_id: string; remote_path: string; server_name?: string | null; process_name?: string | null; error_code?: string | null }[]; config: Config }) {
+  const { t } = useI18n();
+  const missing = sources.filter(source => source.error_code === 'SOURCE_NOT_FOUND');
+  const failed = sources.filter(source => source.error_code && source.error_code !== 'SOURCE_NOT_FOUND');
+  function list(items: typeof sources) {
+    return <ul>{items.map(source => {
+      const process = config.processes.find(item => item.id === source.process_id);
+      const host = source.server_name ?? config.servers.find(item => item.id === process?.server_id)?.name;
+      return <li key={source.source_revision_id}>{host ? `${host}: ` : ''}{source.process_name ?? process?.name ?? source.process_id} — <code>{source.remote_path}</code> ({source.error_code === 'SOURCE_NOT_FOUND' ? t('Log not found') : source.error_code})</li>;
+    })}</ul>;
+  }
+  return <>
+    {!!missing.length && <div className="notice history-warning history-missing-sources" role="status"><div><strong>{t('Some log sources are missing. Available sources are collected normally.')}</strong>{list(missing)}</div></div>}
+    {!!failed.length && <div className="notice history-warning history-missing-sources" role="status"><div><strong>{t('Some log sources could not be collected.')}</strong>{list(failed)}</div></div>}
+  </>;
 }
 
 function SourceCoverageDetails({ value }: { value: SourceDetails | null }) {

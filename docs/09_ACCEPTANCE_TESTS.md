@@ -56,7 +56,7 @@ Performance numbers below are engineering targets on a recorded reference enviro
 ## AT08 — Whole-project search
 **Requirements:** R09.
 
-**Exercise:** Search name, PCS resource metadata, tags and documentation for a physical process hidden in another collapsed view, and search logical process and transfer names.
+**Exercise:** Search the displayed name of a physical process hidden in another collapsed view, and search logical process and transfer names. Include processes named ldap, urdencoder and gui sharing the PCS group mc-gui, with gui in metadata; search gui and verify that only processes with gui in the displayed name match. Verify non-process metadata search still works.
 
 **Pass condition:** Correct result is revealed, centred and highlighted; the search is not limited to the current canvas.
 

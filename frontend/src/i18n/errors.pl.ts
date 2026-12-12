@@ -1,5 +1,8 @@
 // Exact UI/service-authored diagnostics only. Source log text is never translated.
 export default {
+  'The log-read account cannot access a configured source.': 'Konto do odczytu logów nie ma dostępu do skonfigurowanego źródła.',
+  'The configured log source could not be read.': 'Nie udało się odczytać skonfigurowanego źródła logów.',
+  'No configured log candidates are available.': 'Brak dostępnych skonfigurowanych plików logów.',
   'The session changed. Retry the action.': 'Sesja uległa zmianie. Ponów czynność.',
   'The server could not be reached. Check the connection and retry.': 'Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.',
   'The request could not be completed.': 'Nie udało się wykonać żądania.',

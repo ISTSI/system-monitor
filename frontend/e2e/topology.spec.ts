@@ -75,8 +75,11 @@ async function createEntity(page: Page, kind: EntityKind, id: string, name: stri
   if (fill) await fill(dialog);
   await dialog.getByRole('button', { name: `Save ${kind}`, exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  const manager = page.getByRole('dialog');
-  if ((kind === 'connection' || kind === 'parser') && await manager.count()) await manager.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  if (kind === 'connection' || kind === 'parser') {
+    const manager = page.getByRole('dialog', { name: kind === 'connection' ? 'Connection profiles' : 'Parser profiles', exact: true });
+    await expect(manager).toBeVisible();
+    await manager.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  }
 }
 
 async function capture(page: Page, filename: string) {

@@ -86,6 +86,7 @@ async function openHistory(page: Page, investigation?: string) {
 }
 
 async function collect(page: Page) {
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const choices = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox');
   expect(await choices.count()).toBe(5);
   for (const choice of await choices.all()) await choice.check();

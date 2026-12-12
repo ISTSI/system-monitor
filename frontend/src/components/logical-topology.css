@@ -35,3 +35,19 @@
 .topology-area:modal .logical-body { flex-direction: column; flex: 1 0 auto; }
 .topology-area:modal .logical-body > .logical-canvas { flex: 1 0 180px; width: 100%; min-height: 180px; }
 .topology-area:modal .logical-body > .logical-details { display: none; }
+
+.resource-group-frame { position: relative; width: 100%; height: 100%; border: 1px dashed var(--si-selection-border); border-radius: 12px; background: var(--si-surface); padding: 14px 20px; color: var(--si-text); pointer-events: none; }
+.resource-group-frame strong { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resource-group-frame span { display: block; font-size: 12px; color: var(--si-text-muted); }
+.react-flow__node-resourceGroup { pointer-events: none !important; }
+.resource-group-heading.movable { pointer-events: auto; cursor: grab; }
+.resource-group-heading.movable:active { cursor: grabbing; }
+.resource-group-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 5px 8px; color: var(--si-text); cursor: pointer; }
+.resource-group-summary::before { content: "▸"; }
+details[open] > .resource-group-summary::before { content: "▾"; }
+.resource-group-summary > small { color: var(--si-text-muted); }
+
+/* Preview dimensions inside the fixed React Flow wrapper until release.
+   This avoids repeatedly resizing the observed node while dragging. */
+.logical-group-resize { position: absolute; right: -7px; bottom: -7px; pointer-events: auto; touch-action: none; width: 14px; height: 14px; min-width: 0; min-height: 0; padding: 0; cursor: nwse-resize; background: var(--si-selection-border); border: 2px solid var(--si-surface); border-radius: 3px; }
+.logical-group-resize:hover, .logical-group-resize:focus-visible { background: var(--si-accent); }

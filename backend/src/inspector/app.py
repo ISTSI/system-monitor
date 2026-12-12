@@ -35,6 +35,7 @@ from inspector.inventory import InventoryStaging, build_inventory_router
 from inspector.investigation_bundles import build_bundle_router
 from inspector.investigations import build_investigation_router
 from inspector.live import LiveManager, build_live_router
+from inspector.operation_logs import configured_logs
 from inspector.security import issue_token, require_admin, token_hash
 from inspector.source_access import SourceAccess, build_source_access_router
 from inspector.ssh_access import SSHAccess, build_ssh_access_router
@@ -183,6 +184,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                     async with asyncio.timeout(config.database.startup_timeout_seconds):
                         supervisor = await stack.enter_async_context(supervisor_guard(lock_engine))
                     app.state.supervisor = supervisor
+                    stack.enter_context(configured_logs())
                     # Restart never resumes collection or claims any old page's workspace.
                     from sqlalchemy import update
 
@@ -270,7 +272,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                 "error": {
                     "code": error.code,
                     "message": error.message,
-                    "details": {},
+                    "details": error.details,
                     "request_id": str(uuid4()),
                 }
             },

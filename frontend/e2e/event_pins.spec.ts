@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { serveBuiltAssets } from './ui';
+import { expandInvestigationTools, serveBuiltAssets } from './ui';
 import type { components } from '../src/api/schema';
 import type { BookmarksWithPins } from '../src/investigationPins';
 
@@ -63,6 +63,7 @@ async function login(page: Page) {
 async function collect(page: Page) {
   await page.goto(`/systems/${system}/logs`);
   await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const processes = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox');
   expect(await processes.count()).toBe(5); for (const choice of await processes.all()) await choice.check();
   const range = page.getByRole('group', { name: 'Collection time range', exact: true });
@@ -72,6 +73,7 @@ async function collect(page: Page) {
   const loaded = page.waitForResponse(response => response.url().endsWith('/query') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Collect sources', exact: true }).click();
   await expect(page.getByTestId('collection-state')).toHaveText('completed', { timeout: 30000 });
+  await expandInvestigationTools(page);
   await expect(page.getByTestId('investigation-availability')).toHaveText('retained');
   const response = await loaded; expect(response.status()).toBe(200);
   const body = await response.json() as Results; expect(body.items.length).toBeGreaterThan(20);
@@ -99,6 +101,7 @@ async function bookmarks(page: Page, id: string) {
 }
 
 async function deletePin(page: Page, id: string, pinId: string) {
+  await expandInvestigationTools(page);
   const card = page.locator(`.pin-card[data-pin-id="${pinId}"]`);
   await card.getByRole('button', { name: 'View', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'View pin', exact: true });
@@ -190,7 +193,7 @@ test('selected logs span pages and process panes, persist as one described pin a
   await expect(card).toContainText(description); await expect(card.locator('[data-pin-event-id], textarea')).toHaveCount(0);
   await expect(card.getByRole('button')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Personal investigation tools', exact: true })).toHaveCount(1);
-  const loaded = queryResponse(page, id); await page.reload(); expect((await loaded).status()).toBe(200);
+  const loaded = queryResponse(page, id); await page.reload(); expect((await loaded).status()).toBe(200); await expandInvestigationTools(page);
   await expect(card).toContainText(description);
   await row(surface(page).getByRole('table')).getByRole('cell').nth(1).click();
   await expect(pinButton(page)).toContainText('1');
@@ -311,7 +314,7 @@ test('Modify restores selection, then Pin explicitly updates the same pin or cre
   }
   for (const pin of final.pin_groups!) await deletePin(page, id, pin.id);
   for (let reopen = 0; reopen < 3; reopen += 1) {
-    const loaded = queryResponse(page, id); await page.reload(); expect((await loaded).status()).toBe(200);
+    const loaded = queryResponse(page, id); await page.reload(); expect((await loaded).status()).toBe(200); await expandInvestigationTools(page);
     await expect(page.getByRole('region', { name: 'Personal investigation tools', exact: true })).toHaveCount(1);
     await expect(page.locator('.pin-card')).toHaveCount(0);
   }

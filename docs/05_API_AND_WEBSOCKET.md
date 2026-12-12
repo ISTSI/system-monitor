@@ -1,5 +1,12 @@
 # 05 — HTTP API and live protocol
 
+Inventory preview mappings may include bounded optional
+`conflict_resolutions: [{target_id, field, choice}]` with choice `keep` or
+`import`. Resolve only server-generated current manual-field conflicts in the
+same project/source/upload/revision; duplicate, unused or foreign choices
+are rejected. The stored preview includes both original proposed values and
+resolved changes; commit still accepts only the bound preview ID/revision.
+
 ## Logical topology extension
 
 The existing revisioned topology GET/PUT and configuration preview/commit/export
@@ -8,6 +15,12 @@ v2 project document. A logical process lists physical `instance_ids`; a
 logical flow references logical `source_id` and `target_id`. Both roles
 receive safe logical definitions, while only Administrators may commit them.
 Membership is unique and all references must resolve in the route project.
+Optional `grouped_position: {x, y}` uses the same bounded numeric coordinate
+contract as free-layout x/y. It travels with the logical process in the
+existing revision-checked topology write/export and both safe projections.
+Optional project-local `logical_group_sizes` carries the visual section
+identity and bounded width/height; it participates in the same revision,
+undo/redo and export lifecycle, without a separate endpoint.
 Legacy documents receive a deterministic read projection (the response's
 `logical_materialized` flag is false) and are materialized
 on a normal configuration transaction. History/live requests keep physical
@@ -237,7 +250,7 @@ Prefix all routes with `/api/v1`. Use same-origin HTTPS with server-side cookie 
 | `POST /projects/{project_id}/topology/undo`, `/topology/redo` | Explicit saved change with current revision precondition | Administrator |
 | `POST /projects/{project_id}/config/preview`, `/config/commit` | Previewed versioned config conversion/import | Administrator; own preview |
 | `GET /projects/{project_id}/config/export` | Secret-free v2 YAML/JSON configuration export | Administrator |
-| `POST /projects/{project_id}/search` | Model-wide search; terms in body, not URL/access logs | Both |
+| `POST /projects/{project_id}/search` | Model-wide search; physical/logical process matches use displayed name only; terms in body, not URL/access logs | Both |
 | `GET/POST /projects/{project_id}/inventory/sources`; `POST /inventory/uploads`, `/inventory/parse`, `/inventory/preview`, `/inventory/commit` | Static inventory source/upload/mapping workflow detailed above | Administrator; own upload/preview |
 | `POST /credentials`, `PUT/DELETE /credentials/{id}` | Write-only SSH credential management | Administrator |
 | `POST /projects/{project_id}/connections/{id}/test` | Approved connection/access test | Administrator |
@@ -279,6 +292,15 @@ need no SSH approval.
 
 Collection creation does not require a preceding `/collections/plan` request;
 `POST /collections` performs the same bounded planning and authorization itself.
+If a selected SSH process has no existing configured candidates (`SOURCE_NOT_FOUND`)
+but other selected processes have candidates, both operations continue. Plan
+`sources` includes a zero-byte failed planning record with its process ID,
+configured active path and `error_code`; it is not a downloadable snapshot.
+The collection retains the original selection and the failed coverage record,
+skips its download, and reports partial coverage rather than silently dropping
+the process. `source_count` includes the failed planning records. If every
+selected process is missing, planning/start returns 422 `SOURCE_NOT_FOUND`.
+Trust, access, configuration and limit violations remain hard failures.
 `DELETE /projects/{project_id}/investigations/{id}` deletes an owned, terminal
 historical collection and returns `{project_id, investigation_id,
 cache_cleanup_pending}`. Both roles
@@ -320,6 +342,18 @@ filters. New bundle 1.0 exports carry paired optional
 offline query/correlation; older bundles without them remain readable.
 
 Return errors as `{"error":{"code":"ACCESS_DENIED","message":"...","details":{},"request_id":"..."}}`. Required codes include AUTH_REQUIRED, CSRF_FAILED, FORBIDDEN, NOT_FOUND, DATABASE_UNAVAILABLE, SESSION_REVOKED, LAST_ADMIN_REQUIRED, REVISION_CONFLICT, HOST_KEY_UNKNOWN, HOST_KEY_CHANGED, CREDENTIALS_REJECTED, ACCESS_DENIED, SOURCE_MISSING, UNSUPPORTED_ARCHIVE, ARCHIVE_REJECTED, PARSE_FAILED, LIMIT_REACHED, CANCELLED, CURSOR_EXPIRED, SOURCE_CHANGED, RESYNC_REQUIRED, WORKSPACE_IN_USE, PROJECT_ARCHIVED, INVENTORY_UNSUPPORTED, INVENTORY_CONFLICT and PREVIEW_EXPIRED. `details` is sanitised and contains only useful field/source IDs and safe diagnostics.
+For an authorized collection plan or start that fails during configured-file
+access, `details.source_failures` contains a list of objects with
+`host` (documented server name), `process` (configured process name) and
+`path` (the actual checked file or the configured pattern if enumeration
+failed). All-missing selections identify the affected active paths.
+These are validated configuration/candidate values, not SSH exception text,
+credentials, connection details or a path supplied by the browser. Status
+codes, partial missing-source handling and fail-closed permission behavior
+are unchanged. Retained coverage includes optional snapshot server/process
+names; live source error states include the configured active path and
+snapshot names. No new access or database schema is introduced.
+
 
 ## WebSocket authentication
 

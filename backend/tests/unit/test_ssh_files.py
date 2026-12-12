@@ -14,6 +14,7 @@ import asyncssh
 import pytest
 
 from inspector.errors import DomainError
+from inspector.operation_logs import configured_logs
 from inspector.ssh_files import RemoteFile, open_files
 from inspector.ssh_transport import Endpoint
 
@@ -295,6 +296,7 @@ async def test_inaccessible_path_error_is_distinct_and_sanitized(tmp_path, logs)
             with pytest.raises(DomainError) as failure:
                 await remote.plan(source(), ["/logs"])
             assert failure.value.code == "SOURCE_PERMISSION_DENIED"
+            assert failure.value.source_path == "/logs/app.log"
             assert "private diagnostic" not in str(failure.value)
 
 
@@ -315,6 +317,48 @@ async def test_no_available_source_fails_clearly(tmp_path, logs):
             with pytest.raises(DomainError) as failure:
                 await remote.plan(source(), ["/logs"])
             assert failure.value.code == "SOURCE_NOT_FOUND"
+
+
+async def test_operation_log_reports_real_sftp_outcomes_without_source_content(
+    tmp_path, logs, monkeypatch
+):
+    output = tmp_path / "operator"
+    output.mkdir()
+    monkeypatch.setenv("INSPECTOR_OPERATION_LOG_DIR", str(output))
+    (logs / "app.log").write_bytes(b"PRIVATE TARGET EVENT")
+    with configured_logs():
+        async with endpoint(tmp_path) as (target, _):
+            async with open_files(
+                target,
+                allow_loopback=True,
+                cause="gather logs: plan",
+                project_id="a",
+                connection_id="c",
+            ) as remote:
+                candidates = await remote.plan(source(), ["/logs"])
+                await remote.copy(candidates[0], io.BytesIO(), max_bytes=1000)
+            with pytest.raises(DomainError):
+                async with open_files(
+                    target,
+                    allow_loopback=True,
+                    cause="test configured log paths",
+                    project_id="b",
+                    connection_id="c",
+                ) as remote:
+                    await remote.plan(source(active_path="/logs/missing.log"), ["/logs"])
+    result = (output / "monitor-ssh.log").read_text("utf-8")
+    assert 'cause="gather logs: plan"' in result and 'project_id="a"' in result
+    assert "ssh.connected" in result and "sftp.download" in result and "bytes=20" in result
+    assert 'cause="test configured log paths"' in result and 'project_id="b"' in result
+    assert 'path="/logs/missing.log"' in result and 'error="SOURCE_NOT_FOUND"' in result
+    for line in result.splitlines():
+        if "sftp.plan" in line or "sftp.download" in line or "sftp.path" in line:
+            assert line.index(" host=") < line.index(" project_id=")
+            assert line.index(" path=") < line.index(" project_id=")
+            assert line.index(" outcome=") < line.index(" project_id=")
+            assert line.endswith('connection_id="c"')
+    assert "PRIVATE TARGET EVENT" not in result and target.password not in result
+    assert "ssh.attempt" not in (output / "monitor-app.log").read_text("utf-8")
 
 
 @pytest.mark.parametrize(
@@ -668,3 +712,89 @@ async def test_unknown_key_and_expired_password_cannot_begin_file_planning(tmp_p
                     pytest.fail("Invalid access must not yield an SFTP client")
             assert failure.value.code == code
         assert state.opens == state.directories == state.commands == []
+
+
+@pytest.mark.parametrize("same_connection", [True, False])
+@pytest.mark.parametrize("missing_first", [True, False])
+async def test_historical_planner_continues_after_missing_process(
+    tmp_path, logs, same_connection, missing_first
+):
+    from types import SimpleNamespace
+
+    from inspector.domain import Principal
+    from inspector.history_remote import RemoteHistory
+
+    async with endpoint(tmp_path) as (target, state):
+
+        async def prepare(actor, project_id, connection_id, revision, session_hash):
+            return SimpleNamespace(
+                target=target, jump=None, roots=["/logs"], signature=connection_id
+            )
+
+        async def watched(
+            actor, project_id, connection_id, revision, session_hash, snapshot, operation
+        ):
+            return await operation()
+
+        planner = RemoteHistory(
+            SimpleNamespace(prepare=prepare, watched=watched),
+            SimpleNamespace(history_limits={}, ssh_allow_loopback=True),
+        )
+        document = {
+            "servers": [
+                {"id": "available", "name": "Host available", "connection_id": "first"},
+                {
+                    "id": "missing",
+                    "name": "Host missing",
+                    "connection_id": "first" if same_connection else "second",
+                },
+            ],
+            "processes": [
+                {
+                    "id": "good",
+                    "name": "Process available",
+                    "server_id": "available",
+                    "log_source": source(),
+                },
+                {
+                    "id": "missing",
+                    "name": "Process missing",
+                    "server_id": "missing",
+                    "log_source": source(active_path="/logs/missing.log"),
+                },
+            ],
+        }
+        selection = ["missing", "good"] if missing_first else ["good", "missing"]
+        args = (Principal("owner", "inspector", 1), "project", 1, document)
+        entries = await planner.plan(*args, selection, None)
+        good, missing = sorted(entries, key=lambda item: item["process_id"])
+        assert good["remote_file"]["path"] == "/logs/app.log"
+        assert missing["planning_error"] == "SOURCE_NOT_FOUND"
+        assert missing["estimated_bytes"] == 0 and "remote_file" not in missing
+        assert missing["remote_path"] == "/logs/missing.log"
+        with pytest.raises(DomainError) as failure:
+            await planner.plan(*args, ["missing"], None)
+        assert failure.value.code == "SOURCE_NOT_FOUND"
+        assert failure.value.details["source_failures"] == [
+            {"host": "Host missing", "process": "Process missing", "path": "/logs/missing.log"}
+        ]
+        # Access denial is not downgraded to an absent-log warning.
+        state.denied.add(b"/logs/app.log")
+        with pytest.raises(DomainError) as failure:
+            await planner.plan(*args, selection, None)
+        assert failure.value.code == "SOURCE_PERMISSION_DENIED"
+        assert failure.value.details["source_failures"] == [
+            {"host": "Host available", "process": "Process available", "path": "/logs/app.log"}
+        ]
+        assert "private diagnostic" not in str(failure.value)
+        state.denied.clear()
+        (logs / "app.log.1").write_bytes(b"rotated fixture")
+        document["processes"][0]["log_source"] = source(rotated_patterns=["/logs/app.log.*"])
+        state.denied.add(b"/logs/app.log.1")
+        with pytest.raises(DomainError) as failure:
+            await planner.plan(*args, selection, None)
+        assert failure.value.code == "SOURCE_PERMISSION_DENIED"
+        assert failure.value.details["source_failures"] == [
+            {"host": "Host available", "process": "Process available", "path": "/logs/app.log.1"}
+        ]
+        assert not planner.active and not state.commands and not state.writes

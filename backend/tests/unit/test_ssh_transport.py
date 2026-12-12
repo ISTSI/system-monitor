@@ -10,6 +10,7 @@ import pytest
 
 from inspector import ssh_transport
 from inspector.errors import DomainError
+from inspector.operation_logs import configured_logs, ssh_scope
 from inspector.ssh_transport import Endpoint, inspect_key
 from inspector.ssh_transport import test_connection as check_connection
 
@@ -179,6 +180,23 @@ async def test_wrong_password_is_sanitized_and_connection_closes(tmp_path):
         assert "rejected-secret" not in str(failure.value)
         assert target.host not in str(failure.value)
         await assert_closed(state)
+
+
+async def test_operation_log_key_inspection_and_failed_auth(tmp_path, monkeypatch):
+    monkeypatch.setenv("INSPECTOR_OPERATION_LOG_DIR", str(tmp_path))
+    with configured_logs():
+        async with synthetic_server(tmp_path) as (target, _, _):
+            with ssh_scope("check key", project_id="fixture", connection_id="test"):
+                await inspect_key(replace(target, host_key=None), allow_loopback=True)
+            with pytest.raises(DomainError):
+                with ssh_scope("test connection", project_id="fixture", connection_id="test"):
+                    await check_connection(
+                        replace(target, password="rejected-secret"), allow_loopback=True
+                    )
+    result = (tmp_path / "monitor-ssh.log").read_text("utf-8")
+    assert 'cause="check key"' in result and 'outcome="success"' in result
+    assert 'cause="test connection"' in result and 'error="SSH_AUTH_FAILED"' in result
+    assert "rejected-secret" not in result and target.host_key not in result
 
 
 async def test_real_jump_authenticates_both_pinned_hops_without_exec_or_files(tmp_path):

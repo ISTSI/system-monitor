@@ -29,6 +29,7 @@ from inspector.config import Config
 from inspector.domain import ID_PATTERN, Principal, ProjectContext, server_connection_id
 from inspector.errors import DomainError
 from inspector.history_cache import READ_CACHE
+from inspector.operation_logs import ssh_preflight
 from inspector.persistence.models import (
     AuthSession,
     HistoryCursor,
@@ -184,6 +185,7 @@ class HistoricalPlanSource(StrictInput):
     remote_path: str
     kind: str
     estimated_bytes: int
+    error_code: str | None = None
 
 
 class HistoricalPlanResponse(StrictInput):
@@ -201,6 +203,8 @@ class HistoricalPlanResponse(StrictInput):
 class HistoricalCoverage(StrictInput):
     source_revision_id: str
     process_id: str
+    server_name: str | None = None
+    process_name: str | None = None
     remote_path: str
     status: str
     events: int
@@ -323,6 +327,8 @@ async def job_response(session: AsyncSession, job: HistoryJob) -> dict:
             .order_by(HistorySource.id)
         )
     ).all()
+    processes = {item["id"]: item for item in job.config_snapshot.get("processes", [])}
+    servers = {item["id"]: item for item in job.config_snapshot.get("servers", [])}
     return dict(
         project_id=job.project_id,
         job_id=job.id,
@@ -344,7 +350,8 @@ async def job_response(session: AsyncSession, job: HistoryJob) -> dict:
             "complete_for_scanned_candidates"
             if job.status == "completed" and all(s.status == "completed" for s in sources)
             else "partial"
-            if job.event_count and any(s.status in {"completed", "partial"} for s in sources)
+            if any(s.status == "completed" for s in sources)
+            or (job.event_count and any(s.status == "partial" for s in sources))
             else "unavailable"
             if job.status in TERMINAL
             else "unknown_candidate_coverage"
@@ -353,6 +360,10 @@ async def job_response(session: AsyncSession, job: HistoryJob) -> dict:
             dict(
                 source_revision_id=s.id,
                 process_id=s.process_id,
+                process_name=processes.get(s.process_id, {}).get("name"),
+                server_name=servers.get(processes.get(s.process_id, {}).get("server_id"), {}).get(
+                    "name"
+                ),
                 remote_path=s.remote_path,
                 status=s.status,
                 events=s.event_count,
@@ -540,6 +551,7 @@ def plan_response(project_id: str, payload: HistoricalScopeInput, candidates: li
                 remote_path=s["remote_path"],
                 kind=s["kind"],
                 estimated_bytes=s["estimated_bytes"],
+                error_code=s.get("planning_error"),
             )
             for s in candidates
         ],
@@ -1435,7 +1447,11 @@ class HistoryManager:
                             .order_by(HistorySource.id)
                         )
                     ).all()
-                    manifests = [(s.id, s.cache_name, copy.deepcopy(s.manifest)) for s in sources]
+                    manifests = [
+                        (s.id, s.cache_name, copy.deepcopy(s.manifest))
+                        for s in sources
+                        if not s.manifest.get("planning_error")
+                    ]
                     owner = await session.get(User, job.owner_user_id)
                     assert owner is not None
                     actor = Principal(owner.id, owner.role, job.auth_version)
@@ -1512,20 +1528,26 @@ class HistoryManager:
         for item in manifests:
             groups.setdefault(item[2]["connection_id"], []).append(item)
         for connection_id, group in groups.items():
-            snapshot = await remote_history.access.prepare(
-                actor, project_id, connection_id, revision, session_hash
-            )
+            with ssh_preflight("gather logs: download", project_id, connection_id):
+                snapshot = await remote_history.access.prepare(
+                    actor, project_id, connection_id, revision, session_hash
+                )
             if any(manifest["access_signature"] != snapshot.signature for _, _, manifest in group):
                 raise DomainError(
                     "REVISION_CONFLICT", "Source approval changed before dispatch.", 409
                 )
 
-            async def operation(snapshot: Any = snapshot, group: list = group) -> None:
+            async def operation(
+                snapshot: Any = snapshot, group: list = group, connection_id: str = connection_id
+            ) -> None:
                 async with (
                     remote_history.host_slots,
                     open_files(
                         snapshot.target,
                         snapshot.jump,
+                        cause="gather logs: download",
+                        project_id=project_id,
+                        connection_id=connection_id,
                         allow_loopback=self.config.ssh_allow_loopback,
                         # Per-operation cap includes every file and parsing/indexing.
                         timeout_seconds=self.config.history_limits.get(
@@ -2009,8 +2031,8 @@ def build_history_router(
                     kind=candidate["kind"],
                     cache_name=str(uuid4()),
                     checksum=None,
-                    status="queued",
-                    error_code=None,
+                    status="failed" if candidate.get("planning_error") else "queued",
+                    error_code=candidate.get("planning_error"),
                     event_count=0,
                     downloaded_bytes=0,
                     expanded_bytes=0,

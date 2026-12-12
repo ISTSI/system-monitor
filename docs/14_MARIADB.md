@@ -1,5 +1,23 @@
 # 14 — MariaDB persistence, configuration and lifecycle
 
+Manual inventory conflict acknowledgements use the existing
+`InventoryHostMapping`/`InventoryProcessMapping` baseline JSON, not DDL.
+Kept fields retain both observed values; a baseline-only change advances the
+project revision. Older import code must not be used to reconcile a source
+with these acknowledgements without a reviewed compatibility decision.
+
+PCS resource-group support extends the revisioned topology JSON and existing
+logical process payloads with optional metadata, not a new runtime table or
+database. Schema revision remains `0017_logical_topology`. Grouped layout mode remains
+page-local; optional per-process grouped positions are stored in the same
+revisioned JSON and payloads. No DDL is needed and the grouped coordinates
+do not rewrite free-layout geometry. Optional logical group dimensions are
+project-local layout hints in the same revisioned config and snapshot JSON.
+They use the existing undo/redo transaction; no migration is needed.
+The authorized 7 December 2026 local 8445 backend/frontend deployment
+preserved all 52 expected table digests, original sessions and state/cache;
+no migration or SQL restore was performed. See [status](../progress/STATUS.md).
+
 The **7 December 2026 regular logical layout/flow reversal update** on 8445
 changes only the existing frontend index and assets. Reversal uses the
 existing revision-checked logical topology write; no change to schema,
@@ -509,3 +527,25 @@ Local entity/event/source IDs can repeat across systems; full identity includes 
 The optional v3 deployment limit fields default to workspace 5, project 10, user 10, global 10 live subscriptions, plus workspace and inventory upload ceilings. When a new field is omitted, its nominal default is capped by explicit lower legacy/global ceilings; never raise a configured ceiling implicitly. Older valid schema-2.0 configs can still be read; show any lower pre-existing per-user limit as incompatible with the requested two × five workload until an Administrator explicitly adjusts it. Never rewrite custom ceilings silently. New examples use the required 10/user default and preserve all MariaDB Docker/settings interfaces.
 
 Backup/restore includes every project's namespace, inventory mapping provenance and owner relationships. Mark restored workspaces/jobs interrupted and invalidate auth sessions as before. Cache migration uses manifests/checksums; do not infer project from directory basename or a user's current selection. Full v3 migration/rollback requirements are in document 17. Test isolated copies and authorized local MariaDB; do not execute schema migrations on a real server merely to build this package.
+
+Revision `0018_process_server_names` changes only the physical process name
+unique index from `(project_id, name_key)` to
+`(project_id, server_id, name_key)` in one ALTER TABLE. The existing
+casefold digests, rows, immutable IDs, membership and foreign keys remain
+untouched. The application requires the new schema before serving the new
+code. Existing imports are not renamed by the migration; a reviewed
+same-source reimport updates current process names. Downgrade refuses
+project-level duplicate current names. For rollback after the new name
+semantics have been used, restore a consistent pre-upgrade backup rather
+than assuming older code can read newer topology snapshots.
+
+The 9 December 2026 explicitly authorized migration to the local 8445
+installation passed populated disposable MariaDB upgrade, downgrade/reupgrade,
+duplicate-name and downgrade-guard tests and an actual MariaDB/API case.
+InnoDB may use the new unique index to support the server FK; downgrade
+restores the supporting nonunique index first. The backed-up deployment
+preserved all 51 non-version table contents before restart, original
+sessions and state/cache; only normal workspace housekeeping differed
+after restart. Schema is now `0018_process_server_names` on 8445.
+See [deployment evidence](../progress/STATUS.md). No other installation
+or user topology was changed.

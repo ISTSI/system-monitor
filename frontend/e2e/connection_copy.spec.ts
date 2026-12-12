@@ -132,19 +132,19 @@ test('Copy opens an independent prefilled create form; cancel preserves the sour
     await expectCopiedFields(directCopy, direct);
     await directCopy.getByRole('button', { name: 'Cancel', exact: true }).click();
     expect(await topology(page, id)).toEqual(baseline); expect(writes).toEqual([]);
-    await systemAction(page, 'List connections');
+    await expect(page.getByRole('dialog', { name: 'Connection profiles', exact: true })).toBeVisible();
     await connectionRow(page, source.name).getByRole('button', { name: /^Copy\b/ }).click();
     let dialog = page.getByRole('dialog', { name: 'Add connection', exact: true });
     await expectCopiedFields(dialog, source);
     const cancelledId = await dialog.getByLabel('Stable ID', { exact: true }).inputValue();
-    await expect(dialog.locator('.target-system')).toContainText(id);
+    await expect(dialog.locator('.target-system code')).toHaveAttribute('title', id);
     await expect(duplicate.getByRole('dialog')).toHaveCount(0);
     expect(await topology(page, id)).toEqual(baseline); expect(writes).toEqual([]);
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(await topology(page, id)).toEqual(baseline); expect(writes).toEqual([]);
 
-    await systemAction(page, 'List connections');
+    await expect(page.getByRole('dialog', { name: 'Connection profiles', exact: true })).toBeVisible();
     await connectionRow(page, source.name).getByRole('button', { name: /^Edit\b/ }).click();
     const edit = page.getByRole('dialog', { name: 'Edit connection', exact: true });
     await expect(edit.getByLabel('Stable ID', { exact: true })).toHaveValue(source.id);

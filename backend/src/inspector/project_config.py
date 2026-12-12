@@ -316,6 +316,17 @@ def validate_project(config: dict[str, Any]) -> None:
         _fail("project.description", "description exceeds 10000 character limit.")
     _markdown(config["project"]["description"], "project.description")
     _plain_name(config["settings"]["ui"]["product_name"], "settings.ui.product_name")
+    group_size_keys: set[tuple[str, str | None, str | None]] = set()
+    for index, size in enumerate(config.get("logical_group_sizes", [])):
+        path = f"logical_group_sizes[{index}]"
+        if size["kind"] == "manual":
+            _plain_name(size["name"], path + ".name")
+            if size["name"] != size["name"].casefold():
+                _fail(path + ".name", "Manual resource group identity must be case-folded.")
+        key = (size["kind"], size["cluster"], size["name"])
+        if key in group_size_keys:
+            _fail(path, "Duplicate resource group size.")
+        group_size_keys.add(key)
     records: dict[str, dict[str, Any]] = {}
     all_ids: set[str] = set()
     kinds = (*COLLECTIONS, "logical_processes", "logical_flows")
@@ -327,7 +338,7 @@ def validate_project(config: dict[str, Any]) -> None:
         _fail("configuration", "entity count exceeds limit.")
     for kind in kinds:
         ids: dict[str, Any] = {}
-        names: set[str] = set()
+        names: set[tuple[str, str]] = set()
         for index, record in enumerate(config.get(kind, [])):
             path = f"{kind}[{index}]"
             if re.fullmatch(ID_PATTERN, record["id"]) is None:
@@ -338,9 +349,15 @@ def validate_project(config: dict[str, Any]) -> None:
             ids[record["id"]] = record
             _plain_name(record["name"], path + ".name")
             folded = record["name"].casefold()
-            if folded in names:
-                _fail(path + ".name", "duplicate name in this system and entity kind.")
-            names.add(folded)
+            name_scope = (record["server_id"] if kind == "processes" else "", folded)
+            if name_scope in names:
+                _fail(
+                    path + ".name",
+                    "duplicate process name on this server."
+                    if kind == "processes"
+                    else "duplicate name in this system and entity kind.",
+                )
+            names.add(name_scope)
             if "description" in record:
                 _markdown(record["description"], path + ".description")
         records[kind] = ids
@@ -387,6 +404,11 @@ def validate_project(config: dict[str, Any]) -> None:
     for index, process in enumerate(config["processes"]):
         path = f"processes[{index}]"
         server = reference("servers", process["server_id"], path + ".server_id")
+        if (
+            process.get("pcs_resource_group") is not None
+            and not (process.get("pcs_resource_name") or "").strip()
+        ):
+            _fail(path + ".pcs_resource_group", "PCS resource group requires a resource name.")
         source = process["log_source"]
         source_path = path + ".log_source"
         reference("parsers", source["parser_id"], source_path + ".parser_id")
@@ -422,6 +444,8 @@ def validate_project(config: dict[str, Any]) -> None:
     pcs_keys: set[tuple[str, str]] = set()
     for index, group in enumerate(config.get("logical_processes", [])):
         path = f"logical_processes[{index}]"
+        if group.get("display_group") is not None:
+            _plain_name(group["display_group"], path + ".display_group")
         cluster, resource = group["pcs_cluster"], group["pcs_resource"]
         if (cluster is None) != (resource is None):
             _fail(path, "PCS grouping requires both cluster and resource.")

@@ -1,0 +1,8 @@
+# Optional overlay for the local 8445 runtime. Create ../../monitor-logs first.
+# Use alongside the runtime's existing Compose files, not as a replacement.
+services:
+  runtime-stage3:
+    environment:
+      INSPECTOR_OPERATION_LOG_DIR: /var/log/system-inspector
+    volumes:
+      - ../../monitor-logs:/var/log/system-inspector:rw

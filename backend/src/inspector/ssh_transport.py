@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 import asyncssh
 
 from inspector.errors import DomainError
+from inspector.operation_logs import ssh_attempt
 
 _TIMEOUT_SECONDS = 20.0
 _CLOSE_TIMEOUT_SECONDS = 2.0
@@ -172,7 +173,8 @@ async def _route(
                     "SSH_ROUTE_INVALID", "The SSH target and jump endpoint must be distinct.", 422
                 )
             assert jump_key is not None
-            jump_connection = await _authenticate(jump, jump_address, jump_key, None)
+            with ssh_attempt("jump host authentication", jump, None):
+                jump_connection = await _authenticate(jump, jump_address, jump_key, None)
             stack.push_async_callback(_close, jump_connection)
         yield address, jump_connection, target_key
 
@@ -228,39 +230,41 @@ async def sftp_session(
     """
     if not 0 < timeout_seconds <= 3600:
         raise ValueError("SSH operation timeout must be between zero and 3600 seconds")
-    async with _bounded_operation(timeout_seconds=timeout_seconds):
-        async with _route(target, jump, allow_loopback, authenticate_target=True) as route:
-            address, jump_connection, target_key = route
-            assert target_key is not None
-            connection = await _authenticate(target, address, target_key, jump_connection)
-            try:
+    with ssh_attempt("gather logs", target, jump) as attempt:
+        async with _bounded_operation(timeout_seconds=timeout_seconds):
+            async with _route(target, jump, allow_loopback, authenticate_target=True) as route:
+                address, jump_connection, target_key = route
+                assert target_key is not None
+                connection = await _authenticate(target, address, target_key, jump_connection)
                 try:
-                    sftp = await connection.start_sftp_client()
-                except (asyncssh.SFTPError, asyncssh.ChannelOpenError):
-                    raise DomainError(
-                        "SSH_SFTP_FAILED",
-                        "SSH authenticated, but the SFTP subsystem is unavailable.",
-                        422,
-                    ) from None
-                cancelled = False
-                try:
-                    yield sftp
-                except asyncio.CancelledError:
-                    cancelled = True
-                    connection.abort()
-                    if jump_connection:
-                        jump_connection.abort()
-                    raise
+                    try:
+                        sftp = await connection.start_sftp_client()
+                    except (asyncssh.SFTPError, asyncssh.ChannelOpenError):
+                        raise DomainError(
+                            "SSH_SFTP_FAILED",
+                            "SSH authenticated, but the SFTP subsystem is unavailable.",
+                            422,
+                        ) from None
+                    attempt.connected()
+                    cancelled = False
+                    try:
+                        yield sftp
+                    except asyncio.CancelledError:
+                        cancelled = True
+                        connection.abort()
+                        if jump_connection:
+                            jump_connection.abort()
+                        raise
+                    finally:
+                        sftp.exit()
+                        if not cancelled:
+                            try:
+                                async with asyncio.timeout(_CLOSE_TIMEOUT_SECONDS):
+                                    await sftp.wait_closed()
+                            except (TimeoutError, asyncssh.Error, OSError):
+                                connection.abort()
                 finally:
-                    sftp.exit()
-                    if not cancelled:
-                        try:
-                            async with asyncio.timeout(_CLOSE_TIMEOUT_SECONDS):
-                                await sftp.wait_closed()
-                        except (TimeoutError, asyncssh.Error, OSError):
-                            connection.abort()
-            finally:
-                await _close(connection)
+                    await _close(connection)
 
 
 @asynccontextmanager
@@ -276,38 +280,40 @@ async def live_sftp_session(
     subscriptions. The caller atomically reserves live capacity before entry.
     This uses the same strict destination, key, password and single-jump policy.
     """
-    async with AsyncExitStack() as stack:
-        loop = asyncio.get_running_loop()
-        slots = _LIVE_SLOTS.setdefault(loop, asyncio.BoundedSemaphore(4))
-        async with _bounded_operation(slots=slots):
-            address, jump_connection, target_key = await stack.enter_async_context(
-                _route(target, jump, allow_loopback, authenticate_target=True)
-            )
-            assert target_key is not None
-            connection = await _authenticate(target, address, target_key, jump_connection)
-            stack.push_async_callback(_close, connection)
+    with ssh_attempt("live monitoring", target, jump) as attempt:
+        async with AsyncExitStack() as stack:
+            loop = asyncio.get_running_loop()
+            slots = _LIVE_SLOTS.setdefault(loop, asyncio.BoundedSemaphore(4))
+            async with _bounded_operation(slots=slots):
+                address, jump_connection, target_key = await stack.enter_async_context(
+                    _route(target, jump, allow_loopback, authenticate_target=True)
+                )
+                assert target_key is not None
+                connection = await _authenticate(target, address, target_key, jump_connection)
+                stack.push_async_callback(_close, connection)
+                try:
+                    sftp = await connection.start_sftp_client()
+                except (asyncssh.SFTPError, asyncssh.ChannelOpenError):
+                    raise DomainError(
+                        "SSH_SFTP_FAILED",
+                        "SSH authenticated, but the SFTP subsystem is unavailable.",
+                        422,
+                    ) from None
+            attempt.connected()
             try:
-                sftp = await connection.start_sftp_client()
-            except (asyncssh.SFTPError, asyncssh.ChannelOpenError):
-                raise DomainError(
-                    "SSH_SFTP_FAILED",
-                    "SSH authenticated, but the SFTP subsystem is unavailable.",
-                    422,
-                ) from None
-        try:
-            yield sftp
-        except asyncio.CancelledError:
-            connection.abort()
-            if jump_connection:
-                jump_connection.abort()
-            raise
-        finally:
-            sftp.exit()
-            try:
-                async with asyncio.timeout(_CLOSE_TIMEOUT_SECONDS):
-                    await sftp.wait_closed()
-            except (TimeoutError, asyncssh.Error, OSError):
+                yield sftp
+            except asyncio.CancelledError:
                 connection.abort()
+                if jump_connection:
+                    jump_connection.abort()
+                raise
+            finally:
+                sftp.exit()
+                try:
+                    async with asyncio.timeout(_CLOSE_TIMEOUT_SECONDS):
+                        await sftp.wait_closed()
+                except (TimeoutError, asyncssh.Error, OSError):
+                    connection.abort()
 
 
 async def inspect_key(
@@ -318,74 +324,76 @@ async def inspect_key(
     A configured jump must already have a pinned approved key and credentials.
     No host-key validation is bypassed: the target key callback always rejects.
     """
-    async with _bounded_operation():
-        async with _route(target, jump, allow_loopback, authenticate_target=False) as route:
-            address, jump_connection, _ = route
-            observer = _InspectClient()
-            try:
-                # Empty known-hosts plus a rejecting callback ends the handshake
-                # at key verification, before any target authentication request.
-                connection = await asyncssh.connect(
-                    address,
-                    target.port,
-                    username="",
-                    password=None,
-                    host_key_alias=target.host,
-                    known_hosts=([], [], []),
-                    client_factory=lambda: observer,
-                    server_host_key_algs="default",
-                    tunnel=jump_connection or (),
-                    config=[],
-                    client_keys=[],
-                    agent_path=None,
-                    agent_forwarding=False,
-                    public_key_auth=False,
-                    host_based_auth=False,
-                    kbdint_auth=False,
-                    password_auth=False,
-                    gss_auth=False,
-                    gss_kex=False,
-                    x509_trusted_certs=[],
-                    connect_timeout=_TIMEOUT_SECONDS,
-                    login_timeout=_TIMEOUT_SECONDS,
-                )
-            except asyncssh.HostKeyNotVerifiable:
-                if observer.offered_key is None:
-                    raise
-                key = observer.offered_key
-                return {
-                    "public_key": key.export_public_key("openssh").decode("ascii").strip(),
-                    "algorithm": key.get_algorithm(),
-                    "fingerprint": key.get_fingerprint("sha256"),
-                }
-            else:
-                # Defensive: inspection must never yield an accepted connection.
-                await _close(connection)
-                raise DomainError(
-                    "SSH_CONNECT_FAILED",
-                    "The SSH server did not provide an inspectable host key.",
-                    422,
-                )
+    with ssh_attempt("check key", target, jump):
+        async with _bounded_operation():
+            async with _route(target, jump, allow_loopback, authenticate_target=False) as route:
+                address, jump_connection, _ = route
+                observer = _InspectClient()
+                try:
+                    # Empty known-hosts plus a rejecting callback ends the handshake
+                    # at key verification, before any target authentication request.
+                    connection = await asyncssh.connect(
+                        address,
+                        target.port,
+                        username="",
+                        password=None,
+                        host_key_alias=target.host,
+                        known_hosts=([], [], []),
+                        client_factory=lambda: observer,
+                        server_host_key_algs="default",
+                        tunnel=jump_connection or (),
+                        config=[],
+                        client_keys=[],
+                        agent_path=None,
+                        agent_forwarding=False,
+                        public_key_auth=False,
+                        host_based_auth=False,
+                        kbdint_auth=False,
+                        password_auth=False,
+                        gss_auth=False,
+                        gss_kex=False,
+                        x509_trusted_certs=[],
+                        connect_timeout=_TIMEOUT_SECONDS,
+                        login_timeout=_TIMEOUT_SECONDS,
+                    )
+                except asyncssh.HostKeyNotVerifiable:
+                    if observer.offered_key is None:
+                        raise
+                    key = observer.offered_key
+                    return {
+                        "public_key": key.export_public_key("openssh").decode("ascii").strip(),
+                        "algorithm": key.get_algorithm(),
+                        "fingerprint": key.get_fingerprint("sha256"),
+                    }
+                else:
+                    # Defensive: inspection must never yield an accepted connection.
+                    await _close(connection)
+                    raise DomainError(
+                        "SSH_CONNECT_FAILED",
+                        "The SSH server did not provide an inspectable host key.",
+                        422,
+                    )
 
 
 async def test_connection(
     target: Endpoint, jump: Endpoint | None = None, *, allow_loopback: bool = False
 ) -> dict[str, bool]:
     """Authenticate only pinned keys, negotiate SFTP, and close both hops."""
-    async with _bounded_operation():
-        async with _route(target, jump, allow_loopback, authenticate_target=True) as route:
-            address, jump_connection, target_key = route
-            assert target_key is not None
-            connection = await _authenticate(target, address, target_key, jump_connection)
-            try:
+    with ssh_attempt("test connection", target, jump):
+        async with _bounded_operation():
+            async with _route(target, jump, allow_loopback, authenticate_target=True) as route:
+                address, jump_connection, target_key = route
+                assert target_key is not None
+                connection = await _authenticate(target, address, target_key, jump_connection)
                 try:
-                    async with connection.start_sftp_client():
-                        return {"ssh": True, "sftp": True}
-                except (asyncssh.SFTPError, asyncssh.ChannelOpenError):
-                    raise DomainError(
-                        "SSH_SFTP_FAILED",
-                        "SSH authenticated, but the SFTP subsystem is unavailable.",
-                        422,
-                    ) from None
-            finally:
-                await _close(connection)
+                    try:
+                        async with connection.start_sftp_client():
+                            return {"ssh": True, "sftp": True}
+                    except (asyncssh.SFTPError, asyncssh.ChannelOpenError):
+                        raise DomainError(
+                            "SSH_SFTP_FAILED",
+                            "SSH authenticated, but the SFTP subsystem is unavailable.",
+                            422,
+                        ) from None
+                finally:
+                    await _close(connection)

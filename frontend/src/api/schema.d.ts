@@ -2005,6 +2005,18 @@ export interface components {
              */
             new_password: string;
         };
+        /** ConflictResolution */
+        ConflictResolution: {
+            /** Target Id */
+            target_id: string;
+            /** Field */
+            field: string;
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "keep" | "import";
+        };
         /** CorrelationInput */
         CorrelationInput: {
             /** Process Ids */
@@ -2286,6 +2298,10 @@ export interface components {
             source_revision_id: string;
             /** Process Id */
             process_id: string;
+            /** Server Name */
+            server_name?: string | null;
+            /** Process Name */
+            process_name?: string | null;
             /** Remote Path */
             remote_path: string;
             /** Status */
@@ -2462,6 +2478,8 @@ export interface components {
             kind: string;
             /** Estimated Bytes */
             estimated_bytes: number;
+            /** Error Code */
+            error_code?: string | null;
         };
         /** HistoricalQueryInput */
         HistoricalQueryInput: {
@@ -2836,6 +2854,8 @@ export interface components {
             new_subsystem_names?: {
                 [key: string]: string;
             };
+            /** Conflict Resolutions */
+            conflict_resolutions?: components["schemas"]["ConflictResolution"][];
             /**
              * Preserve Existing Documentation
              * @constant

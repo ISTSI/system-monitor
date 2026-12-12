@@ -157,7 +157,7 @@ function ProcessPaneQuery({ projectId, systemName, queryPath, query, seed, seedQ
         </div>
         {pane.error && <div className="notice error" role="alert"><span>{t(pane.error)}</span><button type="button" title={t("Retry loading the results for this process.")} aria-label={t('Retry {name}', { name })} disabled={pane.busy} onClick={() => { if (pane.retry) load.current?.(pane.retry); }}>{t('Retry')}</button></div>}
         {pane.response && pane.events.length === 0 && <p className="history-pane-empty">{t(pane.response.availability === 'unavailable' ? 'Retained source data unavailable' : 'No matching records')}</p>}
-        <VirtualLog columns={columns} highlights={pane.query} events={pane.events} label={`${systemName} (${projectId}) · ${id}`} compact onInspect={event => onInspect(event, pane.query)} selectedEventIds={selectedEventIds} onToggleSelection={onToggleSelection ? event => onToggleSelection(event, pane.query) : undefined} selectionDisabled={selectionDisabled} />
+        <VirtualLog columns={columns} highlights={pane.query} events={pane.events} label={`${systemName} · ${id}`} compact onInspect={event => onInspect(event, pane.query)} selectedEventIds={selectedEventIds} onToggleSelection={onToggleSelection ? event => onToggleSelection(event, pane.query) : undefined} selectionDisabled={selectionDisabled} />
         <div className="history-pane-pagination">
           <button type="button" title={t("Show the previous results page for this process.")} aria-label={t('Previous page for {name}', { name })} disabled={!pane.previous.length || pane.busy} onClick={() => {
             load.current?.({ id, query: { ...pane.query, cursor: pane.previous.at(-1) ?? null }, page: pane.page - 1, previous: pane.previous.slice(0, -1) });

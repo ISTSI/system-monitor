@@ -90,6 +90,7 @@ test('AT61 navigates sixty configured processes during thirty continuous minutes
   await reapproveExisting(revision);
   await page.goto(`/systems/${project}/logs`); await expect(page.getByTestId('workspace-id')).toHaveText(/^[a-f0-9-]{36}$/);
   await page.getByRole('button', { name: /^Live monitor/ }).click();
+  await page.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const choices = page.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('checkbox');
   expect(await choices.count()).toBe(60);
   for (const id of monitored) await page.getByRole('group', { name: 'Processes to monitor', exact: true }).locator(`input[data-process-id="${id}"]`).check();

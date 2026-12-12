@@ -5,6 +5,13 @@ import type { components } from '../src/api/schema';
 
 type HistoricalFiltersInput = Partial<Pick<components['schemas']['HistoricalQueryInput'], 'from' | 'to' | 'filter' | 'per_process_filters'>>;
 
+export async function expandInvestigationTools(page: Page): Promise<void> {
+  const disclosure = page.locator('.investigation-disclosure:visible');
+  await expect(disclosure).toBeVisible();
+  if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
+  await expect(disclosure).toHaveJSProperty('open', true);
+}
+
 export async function setHistoricalCollectionRange(page: Page, input: { from: string; to: string }): Promise<void> {
   const range = page.getByRole('group', { name: 'Collection time range', exact: true });
   await range.getByLabel('From UTC (inclusive)', { exact: true }).fill(input.from);

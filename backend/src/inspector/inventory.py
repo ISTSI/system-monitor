@@ -59,6 +59,12 @@ class ParseInput(topology.RevisionInput):
     source_files: list[str] = Field(min_length=1, max_length=200)
 
 
+class ConflictResolution(topology.StrictInput):
+    target_id: str = Field(pattern=ID_PATTERN)
+    field: str = Field(pattern=r"^[a-z_]{1,64}(\.[a-z_]{1,64})?$")
+    choice: Literal["keep", "import"]
+
+
 class MappingInput(topology.StrictInput):
     group_to_subsystem: dict[str, str] = Field(max_length=1000)
     host_to_subsystem: dict[str, str] = Field(max_length=1000)
@@ -67,6 +73,7 @@ class MappingInput(topology.StrictInput):
     jump_mapping: dict[str, str | None] = Field(max_length=1000)
     parser_mapping: dict[str, str] = Field(max_length=1000)
     new_subsystem_names: dict[str, str] = Field(default_factory=dict, max_length=1000)
+    conflict_resolutions: list[ConflictResolution] = Field(default_factory=list, max_length=5000)
     preserve_existing_documentation: Literal[True]
     preserve_existing_layout: Literal[True]
     delete_missing_hosts: Literal[False]
@@ -381,7 +388,11 @@ def proposal_roots(paths: list[str]) -> list[str]:
 
 
 def managed(item: dict, fields: tuple[str, ...]) -> dict:
-    return {field: copy.deepcopy(item[field]) for field in fields}
+    return {
+        field: copy.deepcopy(item[field])
+        for field in fields
+        if field != "pcs_resource_group" or field in item
+    }
 
 
 SERVER_FIELDS = ("name", "subsystem_id", "connection_id")
@@ -393,7 +404,7 @@ CONNECTION_FIELDS = (
     "jump_connection_id",
     "allowed_log_roots",
 )
-PROCESS_FIELDS = ("name", "server_id", "pcs_resource_name", "log_source")
+PROCESS_FIELDS = ("name", "server_id", "pcs_resource_name", "pcs_resource_group", "log_source")
 
 
 def validate_extensions(parsed: dict) -> None:
@@ -549,6 +560,37 @@ def reconcile(
                 422,
             )
 
+    resolutions: dict[tuple[str, str], str] = {}
+    for resolution in mapping.get("conflict_resolutions", []):
+        resolution_key = (resolution["target_id"], resolution["field"])
+        if resolution_key in resolutions or resolution["choice"] not in ("keep", "import"):
+            raise DomainError("INVALID_MAPPING", "Duplicate or invalid conflict resolution.", 422)
+        resolutions[resolution_key] = resolution["choice"]
+    used_resolutions: set[tuple[str, str]] = set()
+
+    def fields(kind: str, value: dict) -> dict:
+        if kind == "host":
+            return {
+                f"{section}.{name}": item
+                for section in ("server", "connection")
+                for name, item in value.get(section, {}).items()
+            }
+        return {name: item for name, item in value.items() if name in PROCESS_FIELDS}
+
+    def field_state(values: dict, field: str) -> dict:
+        return {"present": field in values, "value": copy.deepcopy(values.get(field))}
+
+    def apply_field(value: dict, field: str, state: dict) -> None:
+        if "." in field:
+            section, name = field.split(".", 1)
+            target = value[section]
+        else:
+            target, name = value, field
+        if state["present"]:
+            target[name] = copy.deepcopy(state["value"])
+        else:
+            target.pop(name, None)
+
     def add_record(
         kind: str,
         alias: str,
@@ -557,16 +599,62 @@ def reconcile(
         after: dict,
         baseline: dict | None,
         local_id: str | None = None,
-    ) -> dict:
+    ) -> tuple[dict, dict]:
+        previous = baseline or {}
+        current_fields = fields(kind, before or {})
+        proposed_fields = fields(kind, after)
+        previous_fields = fields(kind, previous)
+        kept = {}
+        manual = []
+        resolution_fields = []
+        if before is None and baseline:
+            # A missing mapped entity is not an editable field conflict.
+            manual = list(previous_fields)
+        elif before is not None:
+            for field in proposed_fields:
+                current = field_state(current_fields, field)
+                incoming = field_state(proposed_fields, field)
+                if current == incoming:
+                    continue
+                old_keep = previous.get("_kept", {}).get(field)
+                manually_changed = field in previous_fields and current != field_state(
+                    previous_fields, field
+                )
+                if (
+                    field == "pcs_resource_group"
+                    and field not in previous_fields
+                    and current["present"]
+                ):
+                    manually_changed = True
+                if not manually_changed and old_keep is None:
+                    continue
+                key = (target_id, field)
+                choice = resolutions.get(key)
+                if choice is not None:
+                    used_resolutions.add(key)
+                elif old_keep == {"current": current, "incoming": incoming}:
+                    choice = "keep"
+                resolution_fields.append(
+                    dict(
+                        field=field,
+                        before=current["value"],
+                        after=incoming["value"],
+                        before_present=current["present"],
+                        after_present=incoming["present"],
+                        choice=choice,
+                    )
+                )
+                if choice == "keep":
+                    apply_field(after, field, current)
+                    kept[field] = {"current": current, "incoming": incoming}
+                elif choice != "import":
+                    manual.append(field)
         changed = [
-            dict(field=field, before=(before or {}).get(field), after=after[field])
-            for field in after
-            if before is None or before.get(field) != after[field]
-        ]
-        manual = [
-            field
-            for field, previous in (baseline or {}).items()
-            if before is None or before.get(field) != previous
+            dict(field=field, before=(before or {}).get(field), after=after.get(field))
+            for field in dict.fromkeys([*after, *(before or {})])
+            if before is None
+            or before.get(field) != after.get(field)
+            or (field == "pcs_resource_group" and (field in after) != (field in before))
         ]
         status = (
             "conflicting"
@@ -580,6 +668,8 @@ def reconcile(
         record = dict(kind=kind, alias=alias, target_id=target_id, status=status, changes=changed)
         if local_id is not None:
             record["local_id"] = local_id
+        if resolution_fields:
+            record["resolution_fields"] = resolution_fields
         if manual:
             record["message"] = (
                 "Previously imported fields were edited manually; preserve or resolve them before importing."
@@ -589,7 +679,10 @@ def reconcile(
                 dict(code="MANUAL_EDIT", alias=alias, target_id=target_id, fields=manual)
             )
         records.append(record)
-        return record
+        stored_baseline = copy.deepcopy(after)
+        if kept:
+            stored_baseline["_kept"] = kept
+        return record, stored_baseline
 
     for host in parsed["hosts"]:
         alias = host["alias"]
@@ -721,14 +814,6 @@ def reconcile(
             set(roots)
             | set(existing_connection["allowed_log_roots"] if existing_connection else [])
         )
-        if len(combined_roots) > inventory_parser.MAX_LOG_ROOTS:
-            conflicts.append(
-                dict(
-                    code="ROOT_MAPPING_REQUIRED",
-                    alias=alias,
-                    message=f"More than {inventory_parser.MAX_LOG_ROOTS} distinct log-root proposals. Supply explicit confined inspector_log_roots in the inventory or review existing roots; no automatic broadening is performed.",
-                )
-            )
         connection = dict(
             id=connection_id,
             name=(existing_connection["name"] if existing_connection else alias),
@@ -759,8 +844,19 @@ def reconcile(
         after = dict(
             server=managed(server, SERVER_FIELDS), connection=managed(connection, CONNECTION_FIELDS)
         )
-        baseline = {key: prior.baseline[key] for key in ("server", "connection")} if prior else None
-        record = add_record("host", alias, server_id, before, after, baseline)
+        baseline = prior.baseline if prior else None
+        record, host_baseline = add_record("host", alias, server_id, before, after, baseline)
+        server.update(after["server"])
+        connection.update(after["connection"])
+        if len(connection["allowed_log_roots"]) > inventory_parser.MAX_LOG_ROOTS:
+            conflicts.append(
+                dict(
+                    code="ROOT_MAPPING_REQUIRED",
+                    alias=alias,
+                    message=f"More than {inventory_parser.MAX_LOG_ROOTS} distinct log-root proposals. Supply explicit confined inspector_log_roots in the inventory or review existing roots; no automatic broadening is performed.",
+                )
+            )
+
         record["provenance"] = host.get("provenance", {})
         if existing_server is None or existing_server["tags"] != tags:
             record["changes"].append(
@@ -784,7 +880,7 @@ def reconcile(
                 alias=alias,
                 server_id=server_id,
                 connection_id=connection_id,
-                baseline=after | {"tags": imported_tags},
+                baseline=host_baseline | {"tags": imported_tags},
             )
         )
         seen_local: set[str] = set()
@@ -836,6 +932,10 @@ def reconcile(
                 pcs_resource_name=process.get("pcs_resource_name"),
                 log_source=copy.deepcopy(process["log_source"]),
             )
+            # Omitted metadata means an older dump, not removal. Explicit null
+            # means the source declares a standalone resource.
+            if "pcs_resource_group" in process:
+                item["pcs_resource_group"] = process["pcs_resource_group"]
             original_parser = item["log_source"]["parser_id"]
             item["log_source"]["parser_id"] = mapping["parser_mapping"].get(
                 original_parser, original_parser
@@ -862,7 +962,7 @@ def reconcile(
                 )
                 continue
             after_process = managed(item, PROCESS_FIELDS)
-            process_record = add_record(
+            process_record, process_baseline = add_record(
                 "process",
                 alias,
                 process_id,
@@ -872,13 +972,22 @@ def reconcile(
                 local_id,
             )
             if process_record["status"] != "conflicting":
+                for field in PROCESS_FIELDS:
+                    if field in after_process:
+                        item[field] = after_process[field]
+                    else:
+                        item.pop(field, None)
                 if existing:
+                    if "pcs_resource_group" not in item:
+                        existing.pop("pcs_resource_group", None)
                     existing.update(item)
                 else:
                     value["processes"].append(item)
                     by_id["processes"][process_id] = item
             process_baselines.append(
-                dict(alias=alias, local_id=local_id, process_id=process_id, baseline=after_process)
+                dict(
+                    alias=alias, local_id=local_id, process_id=process_id, baseline=process_baseline
+                )
             )
         for (old_alias, local_id), row in processes.items():
             if old_alias == alias and local_id not in seen_local:
@@ -918,12 +1027,27 @@ def reconcile(
                             message="Host absent from upload; process retained unchanged.",
                         )
                     )
+    if set(resolutions) != used_resolutions:
+        raise DomainError(
+            "INVALID_MAPPING",
+            "Conflict choices must refer to current conflicts in this inventory preview.",
+            422,
+        )
+    group_warnings = []
     if not conflicts:
         try:
             project_config.validate_project(value)
             value = topology.logical_topology.materialize(value)
             project_config.validate_project(value)
-            group_names = {
+            group_warnings = [
+                dict(
+                    code="PCS_RESOURCE_GROUP_CONFLICT",
+                    logical_process_id=identifier,
+                    message="Conflicting PCS resource group declarations; automatic grouping is omitted.",
+                )
+                for identifier in topology.logical_topology.resource_group_conflicts(value)
+            ]
+            logical_name_by_instance = {
                 pid: group["name"]
                 for group in value["logical_processes"]
                 for pid in group["instance_ids"]
@@ -934,7 +1058,7 @@ def reconcile(
                         dict(
                             field="logical_process",
                             before=None,
-                            after=group_names[record["target_id"]],
+                            after=logical_name_by_instance[record["target_id"]],
                         )
                     )
         except DomainError as error:
@@ -948,6 +1072,7 @@ def reconcile(
         can_commit=not conflicts,
         process_count=parsed["process_count"],
         warnings=parsed["warnings"]
+        + group_warnings
         + [
             dict(
                 code="UNRESOLVED_USERNAME",
@@ -1393,7 +1518,33 @@ def build_inventory_router(transaction: Any, authenticated: Any, protected_write
             ) from None
         if actual_digest != pending.content_digest:
             raise DomainError("REVISION_CONFLICT", "Inventory content changed; upload again.", 409)
-        if topology.canonical_bytes(document["config"]) == topology.canonical_bytes(state.config):
+        # An acknowledgement can change reconciliation state without changing a
+        # topology value. Fence concurrent previews in that case as well.
+        host_mappings = {
+            item["alias"]: await session.get(
+                InventoryHostMapping, (project_id, pending.source_id, item["alias"])
+            )
+            for item in document["host_baselines"]
+        }
+        process_mappings = {
+            (item["alias"], item["local_id"]): await session.get(
+                InventoryProcessMapping,
+                (project_id, pending.source_id, item["alias"], item["local_id"]),
+            )
+            for item in document["process_baselines"]
+        }
+        baseline_changed = any(
+            row is None or row.baseline != item["baseline"]
+            for item in document["host_baselines"]
+            for row in (host_mappings[item["alias"]],)
+        ) or any(
+            proc_row is None or proc_row.baseline != item["baseline"]
+            for item in document["process_baselines"]
+            for proc_row in (process_mappings[(item["alias"], item["local_id"])],)
+        )
+        if not baseline_changed and topology.canonical_bytes(
+            document["config"]
+        ) == topology.canonical_bytes(state.config):
             result = topology.response(project, state, actor)
         else:
             result = await topology.save(
@@ -1407,9 +1558,7 @@ def build_inventory_router(transaction: Any, authenticated: Any, protected_write
                 already_validated=True,
             )
         for item in document["host_baselines"]:
-            row = await session.get(
-                InventoryHostMapping, (project_id, pending.source_id, item["alias"])
-            )
+            row = host_mappings[item["alias"]]
             if row is None:
                 session.add(
                     InventoryHostMapping(project_id=project_id, source_id=pending.source_id, **item)
@@ -1418,10 +1567,7 @@ def build_inventory_router(transaction: Any, authenticated: Any, protected_write
                 row.baseline = item["baseline"]
         await session.flush()
         for item in document["process_baselines"]:
-            process_row = await session.get(
-                InventoryProcessMapping,
-                (project_id, pending.source_id, item["alias"], item["local_id"]),
-            )
+            process_row = process_mappings[(item["alias"], item["local_id"])]
             if process_row is None:
                 session.add(
                     InventoryProcessMapping(

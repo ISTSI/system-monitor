@@ -31,6 +31,7 @@ from inspector.log_engine import (
     event_sort_key,
     parse_timestamp,
 )
+from inspector.operation_logs import ssh_event, ssh_scope
 from inspector.ssh_files import RemoteFiles, _regular
 from inspector.ssh_transport import Endpoint, live_sftp_session
 
@@ -190,6 +191,16 @@ async def sftp_reader(source: LiveSource) -> AsyncIterator[SourceReader]:
         reader = _SFTPReader(files, source)
         try:
             await reader.replace(await reader.named())
+            ssh_event(
+                "sftp.live_source",
+                cause="live monitoring",
+                project_id=source.project_id,
+                process_id=source.process_id,
+                host=source.target.host,
+                port=source.target.port,
+                path=source.remote_path,
+                outcome="success",
+            )
             yield reader
         finally:
             await reader.close()
@@ -439,6 +450,15 @@ class _Collector:
             source_revision_id=self.generation,
             state=self.state,
             error=self.error,
+            **(
+                {
+                    "server_name": self.source.server_name or self.source.server_id,
+                    "process_name": self.source.process_name or self.source.process_id,
+                    "remote_path": self.source.remote_path,
+                }
+                if self.error
+                else {}
+            ),
             seed_status=self.seed_status,
             seed_boundary=self.seed_boundary,
             scanned_from=self.seed_start,
@@ -517,7 +537,10 @@ class LiveEngine:
                 context = live_sftp_session(
                     source.target, source.jump, allow_loopback=source.allow_loopback
                 )
-                sftp = await context.__aenter__()
+                with ssh_scope(
+                    "live monitoring", project_id=source.project_id, process_id=source.process_id
+                ):
+                    sftp = await context.__aenter__()
                 self.hosts[key] = (context, sftp, 1)
             else:
                 context, sftp, references = entry
@@ -533,6 +556,16 @@ class LiveEngine:
         reader = _SFTPReader(files, source)
         try:
             await reader.replace(await reader.named())
+            ssh_event(
+                "sftp.live_source",
+                cause="live monitoring",
+                project_id=source.project_id,
+                process_id=source.process_id,
+                host=source.target.host,
+                port=source.target.port,
+                path=source.remote_path,
+                outcome="success",
+            )
             yield reader
         finally:
             await reader.close()
@@ -958,6 +991,17 @@ class LiveEngine:
                     if isinstance(exc, asyncssh.SFTPError)
                     and not isinstance(exc, asyncssh.SFTPConnectionLost)
                     else "SSH_CONNECT_FAILED"
+                )
+                ssh_event(
+                    "sftp.live_source",
+                    cause="live monitoring",
+                    project_id=collector.source.project_id,
+                    process_id=collector.source.process_id,
+                    host=collector.source.target.host,
+                    port=collector.source.target.port,
+                    path=collector.source.remote_path,
+                    outcome="failed",
+                    error=code,
                 )
                 collector.error = code
                 collector.ready.set()

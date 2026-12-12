@@ -377,7 +377,9 @@ def topology_constraints(table: str, *extra: object) -> tuple:
             ["entity_identities.project_id", "entity_identities.id"],
             name=f"fk_{table}_identity",
         ),
-        UniqueConstraint("project_id", "name_key", name=f"uq_{table}_project_name"),
+        UniqueConstraint("project_id", "server_id", "name_key", name="uq_processes_server_name")
+        if table == "processes"
+        else UniqueConstraint("project_id", "name_key", name=f"uq_{table}_project_name"),
         *extra,
         TABLE_OPTIONS,
     )

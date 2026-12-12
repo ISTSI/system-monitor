@@ -144,6 +144,35 @@
           },
           "maxProperties": 1000,
           "description": "Optional display names for explicitly mapped new subsystem IDs; existing subsystem names cannot be changed."
+        },
+        "conflict_resolutions": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "target_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "^[a-z_]{1,64}(\\.[a-z_]{1,64})?$"
+              },
+              "choice": {
+                "enum": [
+                  "keep",
+                  "import"
+                ]
+              }
+            },
+            "required": [
+              "target_id",
+              "field",
+              "choice"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

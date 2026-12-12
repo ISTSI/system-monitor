@@ -125,6 +125,12 @@ async function openManagerAccess(page: Page): Promise<Locator> {
   return dialog;
 }
 
+async function closeConnectionList(page: Page) {
+  const manager = page.getByRole('dialog', { name: 'Connection profiles', exact: true });
+  await expect(manager).toBeVisible();
+  await manager.getByRole('button', { name: 'Close dialog', exact: true }).click();
+}
+
 async function savePassword(dialog: Locator, role: 'target' | 'jump', incorrect = false) {
   const password = incorrect ? 'synthetic-deliberately-wrong-password' : readFileSync(resolve(`../.secrets/stage4-ssh/${role}-password`), 'utf8').trim();
   const input = dialog.locator('input[type="password"]');
@@ -224,6 +230,7 @@ test('password setup tests real SFTP, clears write-only secrets, persists safely
   expect(accessText.includes(secret) || exportText.includes(secret)).toBe(false);
   expect(accessText.includes('ciphertext') || exportText.includes('ciphertext')).toBe(false);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await closeConnectionList(page);
   for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(viewport);
     for (const theme of ['light', 'dark'] as const) {
@@ -366,6 +373,7 @@ test('Additional security measures persists and controls path and parser confirm
     dialog = await openManagerAccess(page);
     await pathsPassWithoutConfirmation(dialog);
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await closeConnectionList(page);
 
     async function changeParser(prefix: string) {
       const parser = topology.config.parsers![0];
@@ -379,6 +387,9 @@ test('Additional security measures persists and controls path and parser confirm
       ]));
       await editor.getByRole('button', { name: 'Save parser', exact: true }).click();
       await expect(editor).toHaveCount(0);
+      const manager = page.getByRole('dialog', { name: 'Parser profiles', exact: true });
+      await expect(manager).toBeVisible();
+      await manager.getByRole('button', { name: 'Close dialog', exact: true }).click();
     }
     await changeParser('automatic_test=');
     dialog = await openManagerAccess(page);
@@ -389,11 +400,13 @@ test('Additional security measures persists and controls path and parser confirm
       await page.screenshot({ path: resolve(screenshots, `automatic-source-confirmation-${theme}-1280x720.png`), animations: 'disabled' });
     }
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await closeConnectionList(page);
 
     await page.goto(`/systems/${id}/logs`);
     await expect(page.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
     const transport = page.getByLabel('Collection transport', { exact: true });
     if (await transport.count()) await transport.selectOption('ssh');
+    await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
     for (const process of await page.getByRole('group', { name: 'Configured processes' }).getByRole('checkbox').all()) await process.check();
     await setHistoricalCollectionRange(page, { from: '2026-10-16T12:00:00.000000Z', to: '2026-10-16T12:00:02.000000Z' });
     await page.getByRole('button', { name: 'Preview collection plan', exact: true }).click();
@@ -408,6 +421,7 @@ test('Additional security measures persists and controls path and parser confirm
     await approveKey(dialog, 'target');
     await expect(dialog.getByTestId('source-approval-status')).toHaveText('Ready for remote collection. Manual source confirmation is disabled.');
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await closeConnectionList(page);
 
     await setSecurityMeasures(page, true);
     dialog = await openManagerAccess(page);
@@ -419,6 +433,7 @@ test('Additional security measures persists and controls path and parser confirm
     await approve.click();
     await expect(dialog.getByTestId('source-approval-status')).toHaveText('Approved for remote collection.');
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await closeConnectionList(page);
     await changeParser('manual_test=');
     dialog = await openManagerAccess(page);
     await expect(dialog.getByTestId('source-approval-status')).toContainText('Remote collection is blocked');
@@ -506,6 +521,7 @@ test('approved jump-host sources collect real history for Inspector with indepen
     await expect(current.getByTestId('workspace-id')).toHaveText(/^[0-9a-f-]{36}$/);
     const transport = current.getByLabel('Collection transport', { exact: true });
     if (await transport.count()) await transport.selectOption('ssh');
+    await current.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
     for (const process of await current.getByRole('group', { name: 'Configured processes' }).getByRole('checkbox').all()) await process.check();
     await setHistoricalCollectionRange(current, { from: '2026-10-16T12:00:00.000000Z', to: '2026-10-16T12:00:02.000000Z' });
   }

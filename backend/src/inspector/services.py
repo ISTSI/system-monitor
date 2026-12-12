@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from inspector.domain import Principal, ProjectContext
 from inspector.errors import DomainError
+from inspector.operation_logs import queue_config_change
 from inspector.persistence.models import (
     Audit,
     HistoryJob,
@@ -167,6 +168,17 @@ async def create_project(
         ProjectRevision(project_id=identifier, revision=1, name=name, description=description)
     )
     audit(session, principal, "system.create", identifier, identifier, utc_now_us())
+    queue_config_change(
+        session,
+        action="added",
+        kind="system",
+        id=identifier,
+        name=name,
+        project_id=identifier,
+        actor_id=principal.user_id,
+        revision=1,
+        outcome="success",
+    )
     await session.flush()
     from inspector.topology import initialize_document
 
@@ -200,6 +212,17 @@ async def rename_project(
         )
     )
     audit(session, principal, "system.metadata.write", project_id, project_id, utc_now_us())
+    queue_config_change(
+        session,
+        action="updated",
+        kind="system",
+        id=project_id,
+        name=name,
+        project_id=project_id,
+        actor_id=principal.user_id,
+        revision=project.revision,
+        outcome="success",
+    )
     await session.flush()
     from inspector.topology import sync_metadata
 

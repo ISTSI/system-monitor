@@ -121,3 +121,79 @@ See [the verification artifacts](../../verification/stage-1/docker/) and
 [the current stage status](../../progress/STATUS.md) for commands and scope.
 These internal HTTP checks do not claim a Linux browser/HTTPS proxy test or
 completion of the separate full offline release and Rocky/Podman gates.
+
+## Restart recovery for the retained local HTTPS installation (8445)
+
+### Host-side operational log files
+
+The local 8445 runtime supports a writable host directory `monitor-logs/` at
+the repository root, mounted at `/var/log/system-inspector` with
+`INSPECTOR_OPERATION_LOG_DIR=/var/log/system-inspector`. The optional
+`operation-logs.compose.yaml` overlay describes the mount; the retained local
+runtime override can include the same environment and mount directly. Create
+the directory first and restrict it to the local operator and container's
+runtime identity. Do not share it through the web server or commit it to Git.
+
+- `monitor-app.log`: committed configuration audit actions and individual
+  added, updated and removed topology entities (system/revision, actor ID,
+  entity name/ID/type and changed field names). No configuration field values
+  besides identity/display names are dumped.
+- `monitor-ssh.log`: attempts, connection results, completion/failure and
+  sanitized error codes, reason for the connection (live monitoring, historical
+  plan/download, connection test, host-key inspection, configured-path test),
+  target and jump endpoint, project/connection or process identity where
+  available, file checks/downloads and byte counts. Key inspection's success
+  means the proposed key was observed, not that authentication succeeded.
+  Requests blocked before networking are identified separately.
+
+Both files put the timestamp, severity, event name and operator-facing
+fields (such as action, name, host, path, outcome and error) before
+identifier fields (`id`, `ids`, `*_id`, `*_ids`). Relative order within
+each group and all identifier values are preserved for correlation. This
+format applies to newly written records; retained logs are not rewritten.
+
+Both files are UTF-8 with UTC timestamps, append across runtime restarts,
+and rotate at 10 MiB with five numbered retained backups per file. No passwords,
+keys, credential references, session tokens, raw target log lines, or query
+values are recorded. These are protected local operational diagnostics, not
+the authoritative MariaDB configuration or a tamper-proof audit. They are not
+retroactive. A configured directory that cannot be opened prevents startup.
+
+From the repository root in PowerShell, tail either file:
+
+```powershell
+Get-Content .\monitor-logs\monitor-app.log -Tail 100 -Wait
+Get-Content .\monitor-logs\monitor-ssh.log -Tail 100 -Wait
+```
+
+Use Ctrl+C to stop tailing; after rotation, reopen the current file. An
+unconfigured runtime leaves the optional file logging disabled.
+
+### Restart recovery
+
+The retained `runtime-stage3` service on `https://localhost:8445` uses the
+ignored `stage3-browser.compose.local.yaml` override. Its restart policy is
+`unless-stopped`, matching MariaDB, so Docker Desktop can start both existing
+containers after a host reboot. An explicitly stopped container stays stopped.
+Keep this policy in the retained override when preparing a subsequent update.
+The policy does not automatically start Docker Desktop itself.
+
+If the browser cannot connect after a reboot, inspect the existing containers
+without running setup, migration or recreating volumes:
+
+```powershell
+docker ps -a --filter name=system-inspector-local
+docker inspect --format '{{.State.Health.Status}}' system-inspector-local-mariadb-1
+docker logs --tail 50 system-inspector-local-runtime-stage3-1
+```
+
+Once MariaDB is healthy, if the runtime is stopped, start it in place:
+
+```powershell
+docker start system-inspector-local-runtime-stage3-1
+```
+
+Check `/api/v1/health/ready` over HTTPS with the installation's trusted
+certificate, not by disabling certificate verification. A deliberate database
+outage can still invalidate the serving supervisor and require a controlled
+app restart; the restart policy does not override that fail-closed behaviour.

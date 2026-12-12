@@ -9,7 +9,7 @@ The structural contract is `contracts/project.schema.json`; the examples in YAML
 | Project | Stable ID, name, schema version, revision, documentation, shared branding/view defaults; no credentials, users or database settings |
 | Subsystem | Stable ID, unique project-level name, documentation/tags |
 | Server | Stable ID, unique project-level name, exactly one subsystem ID and an optional target connection ID; `null` means a server documented on the map without SSH access |
-| Process | Stable ID, unique project-level display name, exactly one server ID; optional `pcs_resource_name`; documentation/tags; one log-source definition |
+| Process | Stable ID, casefold-unique display name within its owning server, exactly one server ID; optional `pcs_resource_name`; documentation/tags; one log-source definition |
 | Connection profile | Stable ID, display name, host, port, username, credential reference, optional jump connection ID, proposed allowed log roots |
 | Credential | Separate server-owned record; reference ID and safe label are visible; encrypted password and nonce/key version are not exported |
 | Parser profile | Stable ID, timestamp strategy, encoding policy, optional correlation markers and severity tokens; no executable code |
@@ -35,6 +35,35 @@ An empty logical process may document an application with no configured log
 sources. A logical flow uses `source_id` and `target_id`, never a physical
 process ID. Multiple labelled transfers between the same ordered pair remain
 distinct definitions but share one counted diagram arrow.
+
+PCS resource groups are a separate visual hierarchy above logical processes.
+The optional physical `pcs_resource_group` records an actual CIB group ID;
+null declares a standalone resource and absence means unknown legacy metadata.
+The logical `pcs_resource_group` is derived from explicit, consistent metadata
+for that process's exact cluster/resource membership, never a name heuristic.
+An optional logical `display_group` overrides that projection: a named manual
+section, null for explicitly ungrouped, or omission for automatic grouping.
+PCS sections are scoped by project, cluster and exact group ID; manual sections
+are scoped by project and case-folded group name. These sections are display
+labels, not independent source or flow identities. Persist the metadata in
+existing revisioned JSON and logical payloads. Optional `grouped_position`
+contains bounded absolute x/y coordinates for the grouped diagram, separate
+from the original free-layout x/y. Without it, the diagram uses automatic
+placement. The first grouped drag records the displayed layout; later moves
+retain untouched coordinates, and frame bounds follow the member cards.
+Frame movement translates all member positions together; it does not change
+logical identities, membership, flows, or free-layout coordinates.
+Optional `logical_group_sizes` stores minimum requested width/height by
+section kind, exact PCS cluster/group (or case-folded manual name), or
+the ungrouped section. The containing project provides the scope; these
+records are visual hints, not entities or flow endpoints. Their dimensions
+are positive bounded numbers. Duplicate identities are rejected. The
+rendered frame remains at least large enough for its member cards; resizing
+keeps absolute grouped positions and free-layout geometry unchanged (the
+first resize records previously automatic positions). Sizes survive inventory
+reconciliation and legacy config conversion, and are included in full project
+exports and safe topology projections.
+
 
 Legacy configs without the arrays are converted deterministically for reading
 and presented as a reviewable conversion preview, with an explicit Save
@@ -110,7 +139,7 @@ Every process references an existing parser. Unsupported encodings, timestamp fo
 
 ## Suggested database indexes
 
-Unique `(project_id, entity_id)` and project-level names per entity type. Foreign keys for ownership and relationships. Events indexed by `(investigation_id, process_id, timestamp_us)` and stable tie-breakers; source byte offsets indexed for context lookup. Use nullable exact timestamps for malformed entries, with a separate error/diagnostic query. Store source checksums, archived-member ordinal and available ranges. Query text through parameterised statements; literal text matching must preserve the engine contract.
+Unique `(project_id, entity_id)` and project-level names per entity type, except physical process names which are unique within `(project_id, server_id)`. Foreign keys for ownership and relationships. Events indexed by `(investigation_id, process_id, timestamp_us)` and stable tie-breakers; source byte offsets indexed for context lookup. Use nullable exact timestamps for malformed entries, with a separate error/diagnostic query. Store source checksums, archived-member ordinal and available ranges. Query text through parameterised statements; literal text matching must preserve the engine contract.
 
 Use signed 64-bit integer UTC microseconds internally. Supported date ranges must be constrained so frontend values remain safely representable or sent as strings; the public API always includes a canonical RFC3339 string. Do not compute microseconds through float `datetime.timestamp()` rounding.
 

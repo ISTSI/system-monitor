@@ -23,6 +23,7 @@ from typing import Any, BinaryIO
 import asyncssh
 
 from inspector.errors import DomainError
+from inspector.operation_logs import error_code, ssh_event, ssh_scope
 from inspector.ssh_transport import Endpoint, sftp_session
 
 _BLOCK_BYTES = 65_536
@@ -148,22 +149,40 @@ class RemoteFiles:
         self.estimated_bytes = 0
 
     @asynccontextmanager
-    async def _errors(self) -> AsyncIterator[None]:
+    async def _errors(
+        self, path: str | None = None, *, preserve_missing: bool = False
+    ) -> AsyncIterator[None]:
+        def located(error: DomainError) -> DomainError:
+            if error.source_path is None:
+                error.source_path = path
+            return error
+
         try:
             yield
+        except DomainError as error:
+            located(error)
+            raise
         except asyncssh.SFTPPermissionDenied:
-            raise _error(
-                "SOURCE_PERMISSION_DENIED",
-                "The log-read account cannot access a configured source.",
+            raise located(
+                _error(
+                    "SOURCE_PERMISSION_DENIED",
+                    "The log-read account cannot access a configured source.",
+                )
             ) from None
         except (asyncssh.SFTPNoSuchFile, asyncssh.SFTPNoSuchPath):
-            raise _error("SOURCE_NOT_FOUND", "A configured log source is unavailable.") from None
+            if preserve_missing:
+                raise
+            raise located(
+                _error("SOURCE_NOT_FOUND", "A configured log source is unavailable.")
+            ) from None
         except asyncssh.SFTPError:
-            raise _error(
-                "SOURCE_READ_FAILED", "The configured log source could not be read."
+            raise located(
+                _error("SOURCE_READ_FAILED", "The configured log source could not be read.")
             ) from None
         except UnicodeError:
-            raise _error("SOURCE_PATH_INVALID", "A source path is not valid UTF-8.") from None
+            raise located(
+                _error("SOURCE_PATH_INVALID", "A source path is not valid UTF-8.")
+            ) from None
 
     @asynccontextmanager
     async def _open(self, path: str) -> AsyncIterator[asyncssh.SFTPClientFile]:
@@ -355,15 +374,16 @@ class RemoteFiles:
                             "SOURCE_PATH_INVALID", "A source directory returned an unsafe name."
                         )
                     if fnmatch.fnmatchcase(name, component):
-                        path = posixpath.join(directory, name)
-                        if not final:
-                            attrs = await self.sftp.lstat(path)
-                            if attrs.type not in {
-                                asyncssh.FILEXFER_TYPE_DIRECTORY,
-                                asyncssh.FILEXFER_TYPE_SYMLINK,
-                            }:
-                                continue
-                        await self._validated(path, root, directory=not final)
+                        path = _path(posixpath.join(directory, name))
+                        async with self._errors(path, preserve_missing=True):
+                            if not final:
+                                attrs = await self.sftp.lstat(path)
+                                if attrs.type not in {
+                                    asyncssh.FILEXFER_TYPE_DIRECTORY,
+                                    asyncssh.FILEXFER_TYPE_SYMLINK,
+                                }:
+                                    continue
+                            await self._validated(path, root, directory=not final)
                         expanded.append(path)
                         if len(expanded) > self.max_candidates:
                             raise _error(
@@ -375,6 +395,25 @@ class RemoteFiles:
         return paths
 
     async def plan(self, log_source: dict[str, Any], roots: list[str]) -> list[RemoteFile]:
+        path = log_source["active_path"]
+        ssh_event("sftp.plan", path=path, outcome="started")
+        warning_start = len(self.warnings)
+        try:
+            candidates = await self._plan(log_source, roots)
+        except BaseException as exc:
+            ssh_event("sftp.plan", path=path, outcome="failed", error=error_code(exc))
+            raise
+        ssh_event(
+            "sftp.plan",
+            path=path,
+            outcome="success",
+            candidates=len(candidates),
+            bytes=sum(candidate.estimated_bytes for candidate in candidates),
+            warnings=self.warnings[warning_start:],
+        )
+        return candidates
+
+    async def _plan(self, log_source: dict[str, Any], roots: list[str]) -> list[RemoteFile]:
         """Enumerate all configured candidates; never infer time from file names."""
         checked_roots = sorted((_path(root) for root in roots), key=len, reverse=True)
         definitions: list[tuple[str, str, tuple[str, ...], bool]] = [
@@ -390,55 +429,62 @@ class RemoteFiles:
         candidates: dict[str, RemoteFile] = {}
         async with self._errors():
             for pattern, kind, members, active in definitions:
-                fixed_parts = []
-                for part in pattern[1:].split("/"):
-                    if any(char in part for char in _GLOB_CHARS):
-                        break
-                    fixed_parts.append(part)
-                fixed_prefix = "/" + "/".join(fixed_parts)
-                root = next((root for root in checked_roots if _inside(fixed_prefix, root)), None)
-                if root is None:
-                    raise _error(
-                        "SOURCE_ROOT_DENIED",
-                        "The configured log path is outside approved roots.",
-                        409,
+                async with self._errors(pattern, preserve_missing=True):
+                    fixed_parts = []
+                    for part in pattern[1:].split("/"):
+                        if any(char in part for char in _GLOB_CHARS):
+                            break
+                        fixed_parts.append(part)
+                    fixed_prefix = "/" + "/".join(fixed_parts)
+                    root = next(
+                        (root for root in checked_roots if _inside(fixed_prefix, root)), None
                     )
-                try:
-                    paths = await self._expand(pattern, root)
-                    for path in paths:
-                        file_kind = _archive_kind(path) if kind == "archive" else kind
-                        if path in candidates:
-                            existing = candidates[path]
-                            if existing.kind != file_kind:
-                                raise _error(
-                                    "SOURCE_CONFIG_AMBIGUOUS",
-                                    "A source is configured with conflicting file types.",
-                                )
-                            if members:
-                                candidates[path] = replace(
-                                    existing,
-                                    member_patterns=tuple(
-                                        sorted(set(existing.member_patterns) | set(members))
-                                    ),
-                                )
-                            continue
-                        candidates[path] = await self._candidate(
-                            path, file_kind, root, members, active=active
+                    if root is None:
+                        raise _error(
+                            "SOURCE_ROOT_DENIED",
+                            "The configured log path is outside approved roots.",
+                            409,
                         )
-                except (asyncssh.SFTPNoSuchFile, asyncssh.SFTPNoSuchPath):
-                    if active:
-                        self.warnings.append("ACTIVE_SOURCE_UNAVAILABLE")
-                    else:
-                        # Missing optional rotation directories are visible, not
-                        # silently advertised as complete candidate coverage.
-                        self.warnings.append("CONFIGURED_HISTORY_UNAVAILABLE")
+                    try:
+                        paths = await self._expand(pattern, root)
+                        for path in paths:
+                            file_kind = _archive_kind(path) if kind == "archive" else kind
+                            if path in candidates:
+                                existing = candidates[path]
+                                if existing.kind != file_kind:
+                                    raise _error(
+                                        "SOURCE_CONFIG_AMBIGUOUS",
+                                        "A source is configured with conflicting file types.",
+                                    )
+                                if members:
+                                    candidates[path] = replace(
+                                        existing,
+                                        member_patterns=tuple(
+                                            sorted(set(existing.member_patterns) | set(members))
+                                        ),
+                                    )
+                                continue
+                            async with self._errors(_path(path), preserve_missing=True):
+                                candidates[path] = await self._candidate(
+                                    path, file_kind, root, members, active=active
+                                )
+                    except (asyncssh.SFTPNoSuchFile, asyncssh.SFTPNoSuchPath):
+                        ssh_event(
+                            "sftp.path", path=pattern, outcome="failed", error="SOURCE_NOT_FOUND"
+                        )
+                        if active:
+                            self.warnings.append("ACTIVE_SOURCE_UNAVAILABLE")
+                        else:
+                            # Missing optional rotation directories are visible, not
+                            # silently advertised as complete candidate coverage.
+                            self.warnings.append("CONFIGURED_HISTORY_UNAVAILABLE")
             if not candidates:
                 raise _error("SOURCE_NOT_FOUND", "No configured log candidates are available.")
         return sorted(candidates.values(), key=lambda candidate: candidate.path)
 
     async def check(self, candidate: RemoteFile) -> None:
         """Revalidate readability and the frozen snapshot using bounded probes."""
-        async with self._errors():
+        async with self._errors(candidate.path):
             previous = _metadata(await self._validated(candidate.path, candidate.root))
             async with self._open(candidate.path) as handle:
                 _, fingerprint = await self._snapshot(
@@ -459,6 +505,18 @@ class RemoteFiles:
     async def copy(
         self, candidate: RemoteFile, destination: BinaryIO, *, max_bytes: int
     ) -> CaptureResult:
+        ssh_event("sftp.download", path=candidate.path, outcome="started")
+        try:
+            result = await self._copy(candidate, destination, max_bytes=max_bytes)
+        except BaseException as exc:
+            ssh_event("sftp.download", path=candidate.path, outcome="failed", error=error_code(exc))
+            raise
+        ssh_event("sftp.download", path=candidate.path, outcome="success", bytes=result.bytes)
+        return result
+
+    async def _copy(
+        self, candidate: RemoteFile, destination: BinaryIO, *, max_bytes: int
+    ) -> CaptureResult:
         """Copy at most the planned length; reject changed or truncated captures.
 
         A caller owns the generated temporary destination and removes it after
@@ -469,7 +527,7 @@ class RemoteFiles:
             raise _error(
                 "DOWNLOAD_LIMIT", "The collection exceeds the configured download budget.", 413
             )
-        async with self._errors():
+        async with self._errors(candidate.path):
             previous = _metadata(await self._validated(candidate.path, candidate.root))
             async with self._open(candidate.path) as handle:
                 before, fingerprint = await self._snapshot(
@@ -554,6 +612,9 @@ async def open_files(
     max_listing_bytes: int = 4_194_304,
     max_estimated_bytes: int = 536_870_912,
     max_probe_bytes: int = 33_554_432,
+    cause: str = "gather logs",
+    project_id: str = "",
+    connection_id: str = "",
 ) -> AsyncIterator[RemoteFiles]:
     limits = (
         max_candidates,
@@ -564,14 +625,21 @@ async def open_files(
     )
     if any(value < 1 for value in limits):
         raise ValueError("SFTP planning limits must be positive")
-    async with sftp_session(
-        target, jump, allow_loopback=allow_loopback, timeout_seconds=timeout_seconds
-    ) as sftp:
-        yield RemoteFiles(
-            sftp,
-            max_candidates=max_candidates,
-            max_listing_entries=max_listing_entries,
-            max_listing_bytes=max_listing_bytes,
-            max_estimated_bytes=max_estimated_bytes,
-            max_probe_bytes=max_probe_bytes,
-        )
+    with ssh_scope(
+        cause,
+        project_id=project_id,
+        connection_id=connection_id,
+        host=target.host,
+        port=str(target.port),
+    ):
+        async with sftp_session(
+            target, jump, allow_loopback=allow_loopback, timeout_seconds=timeout_seconds
+        ) as sftp:
+            yield RemoteFiles(
+                sftp,
+                max_candidates=max_candidates,
+                max_listing_entries=max_listing_entries,
+                max_listing_bytes=max_listing_bytes,
+                max_estimated_bytes=max_estimated_bytes,
+                max_probe_bytes=max_probe_bytes,
+            )

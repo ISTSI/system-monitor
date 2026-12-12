@@ -308,6 +308,13 @@
               "allow_symlink"
             ],
             "additionalProperties": false
+          },
+          "pcs_resource_group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
           }
         },
         "required": [
@@ -642,6 +649,38 @@
             "type": "number",
             "minimum": -10000000,
             "maximum": 10000000
+          },
+          "pcs_resource_group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "grouped_position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": -10000000,
+                "maximum": 10000000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -10000000,
+                "maximum": 10000000
+              }
+            },
+            "required": ["x", "y"],
+            "additionalProperties": false
+          },
+          "display_group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 128
           }
         },
         "required": [
@@ -655,6 +694,33 @@
           "y"
         ],
         "additionalProperties": false
+      }
+    },
+    "logical_group_sizes": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {"enum": ["manual", "pcs", "ungrouped"]},
+          "cluster": {"type": ["string", "null"], "minLength": 1, "maxLength": 512},
+          "name": {"type": ["string", "null"], "minLength": 1, "maxLength": 384},
+          "width": {"type": "number", "minimum": 1, "maximum": 20000512},
+          "height": {"type": "number", "minimum": 1, "maximum": 20000512}
+        },
+        "required": ["kind", "cluster", "name", "width", "height"],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {"kind": {"const": "manual"}, "cluster": {"const": null}, "name": {"type": "string"}}
+          },
+          {
+            "properties": {"kind": {"const": "pcs"}, "cluster": {"type": "string"}, "name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"}}
+          },
+          {
+            "properties": {"kind": {"const": "ungrouped"}, "cluster": {"const": null}, "name": {"const": null}}
+          }
+        ]
       }
     },
     "logical_flows": {
@@ -713,6 +779,7 @@
   ],
   "additionalProperties": false,
   "dependentRequired": {
+    "logical_group_sizes": ["logical_processes", "logical_flows"],
     "logical_processes": [
       "logical_flows"
     ],

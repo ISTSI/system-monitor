@@ -803,3 +803,25 @@ async def test_diagnostic_tail_does_not_satisfy_timestamped_viewport_seed(limits
         assert files.opens == 1
     finally:
         await engine.close()
+
+
+async def test_blocked_live_source_status_identifies_safe_snapshot_host_and_file(limits):
+    @asynccontextmanager
+    async def denied(_source):
+        raise DomainError("SOURCE_PERMISSION_DENIED", "Private remote diagnostic", 422)
+        yield
+
+    engine = LiveEngine(limits, denied)
+    try:
+        await engine.start(
+            "one", [source(server_name="Fixture host", process_name="Fixture process")], 10
+        )
+        await until(lambda: engine.snapshot("one")["sources"][0]["state"] == "blocked")
+        status = engine.snapshot("one")["sources"][0]
+        assert status["error"] == "SOURCE_PERMISSION_DENIED"
+        assert status["server_name"] == "Fixture host"
+        assert status["process_name"] == "Fixture process"
+        assert status["remote_path"] == "/logs/app.log"
+        assert "Private remote diagnostic" not in json.dumps(status)
+    finally:
+        await engine.close()

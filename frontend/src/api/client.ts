@@ -2,8 +2,10 @@
 let csrfToken: string | undefined;
 let authGeneration = 0;
 
+type SourceFailure = { host: string; process: string; path: string };
+
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly code: string, message: string) {
+  constructor(public readonly status: number, public readonly code: string, message: string, public readonly sourceFailures: SourceFailure[] = []) {
     super(message);
     this.name = 'ApiError';
   }
@@ -49,7 +51,11 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       clearCsrf();
       window.dispatchEvent(new Event('si-session-ended'));
     }
-    throw new ApiError(response.status, code, message);
+    const details = error && typeof error === 'object' && 'details' in error ? error.details : null;
+    const failures = details && typeof details === 'object' && 'source_failures' in details && Array.isArray(details.source_failures)
+      ? details.source_failures.filter((item): item is SourceFailure => !!item && typeof item.host === 'string' && typeof item.process === 'string' && typeof item.path === 'string')
+      : [];
+    throw new ApiError(response.status, code, message, failures);
   }
   if (generation === authGeneration && body && typeof body === 'object' && 'csrf_token' in body && typeof body.csrf_token === 'string') {
     if (path === '/auth/login') authGeneration += 1;
@@ -62,6 +68,13 @@ export function write<T>(path: string, body: unknown = {}, method = 'POST'): Pro
   return request<T>(path, { method, body: JSON.stringify(body) });
 }
 
-export function message(error: unknown): string {
-  return error instanceof Error ? error.message : 'The request could not be completed. Retry when the server is available.';
+export function message(error: unknown, t?: (text: string) => string): string {
+  const text = error instanceof Error ? error.message : 'The request could not be completed. Retry when the server is available.';
+  if (error instanceof ApiError && error.sourceFailures.length) {
+    const translate = t ?? ((value: string) => value);
+    return [translate(text), ...error.sourceFailures.map(source =>
+      `${translate('Host')}: ${source.host} · ${translate('Process')}: ${source.process} · ${translate('File or pattern')}: ${source.path}`
+    )].join(' — ');
+  }
+  return text;
 }

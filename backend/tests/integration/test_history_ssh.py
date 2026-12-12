@@ -39,6 +39,7 @@ class EndpointState:
     forwards: list = field(default_factory=list)
     forward_target: tuple[str, int] | None = None
     read_hook: Callable | None = None
+    denied_paths: set[bytes] = field(default_factory=set)
 
 
 class SyntheticSSH(asyncssh.SSHServer):
@@ -75,6 +76,8 @@ class SyntheticReadOnlySFTP(asyncssh.SFTPServer):
         self.state.opens.append((path, pflags))
         if pflags != asyncssh.FXF_READ:
             self._deny("open-write")
+        if path in self.state.denied_paths:
+            raise asyncssh.SFTPPermissionDenied("Private synthetic server diagnostic")
         return super().open(path, pflags, attrs)
 
     async def read(self, file_obj, offset, size):
@@ -451,6 +454,93 @@ async def test_remote_collection_stops_during_actual_sftp_read(foundation, tmp_p
                 finally:
                     release.set()
                     state.read_hook = None
+
+
+async def test_denied_source_http_context_identifies_exact_rotated_file(foundation, tmp_path):
+    enable_remote(foundation, tmp_path)
+    root = copy_logs(tmp_path)
+    path = "/var/log/inspector-demo/ingest/app.log.1"
+    async with endpoint(root) as (target, state):
+        async with foundation.client(foundation.database.administrator) as admin:
+            await configure(admin, foundation.project_a, target)
+        state.denied_paths.add(path.encode("utf-8"))
+        base = f"/api/v1/projects/{foundation.project_a}"
+        async with foundation.client(foundation.alice) as inspector:
+            payload = await scope(inspector, foundation.project_a, ["p-ingest-a"])
+            for route in ("/collections/plan", "/collections"):
+                response = await inspector.post(base + route, json=payload)
+                assert response.status_code == 422, response.text
+                error = response.json()["error"]
+                assert error["code"] == "SOURCE_PERMISSION_DENIED"
+                assert error["details"]["source_failures"] == [
+                    {"host": "demo-ingest-01", "process": "ingest-instance-a", "path": path}
+                ]
+                assert "Private synthetic server diagnostic" not in response.text
+                assert target.password not in response.text
+            jobs = await inspector.get(base + "/investigations")
+            assert jobs.status_code == 200 and jobs.json()["items"] == []
+        assert not state.commands and not state.mutations
+
+
+async def test_missing_process_does_not_stop_other_sources(foundation, tmp_path):
+    enable_remote(foundation, tmp_path)
+    root = copy_logs(tmp_path)
+    shutil.rmtree(root / "var/log/inspector-demo/parser")
+    async with endpoint(root) as (target, state):
+        async with foundation.client(foundation.database.administrator) as admin:
+            await configure(admin, foundation.project_a, target)
+        base = f"/api/v1/projects/{foundation.project_a}"
+        async with foundation.client(foundation.alice) as inspector:
+            payload = await scope(inspector, foundation.project_a, ["p-parser-a", "p-ingest-a"])
+            preview = await inspector.post(base + "/collections/plan", json=payload)
+            assert preview.status_code == 200, preview.text
+            plan = preview.json()
+            missing = [s for s in plan["sources"] if s["error_code"]]
+            assert len(missing) == 1
+            assert missing[0]["process_id"] == "p-parser-a"
+            assert missing[0]["error_code"] == "SOURCE_NOT_FOUND"
+            assert missing[0]["estimated_bytes"] == 0
+            assert "SOURCE_NOT_FOUND" in plan["warnings"]
+            created = await start(inspector, foundation.project_a, payload)
+            assert created["process_ids"] == payload["process_ids"]
+            job = await finished(inspector, foundation.project_a, created["job_id"])
+            assert job["status"] == job["coverage_status"] == "partial"
+            assert job["event_count"] > 0
+            assert "SOURCE_NOT_FOUND" in job["errors"]
+            failed = [s for s in job["coverage"] if s["status"] == "failed"]
+            assert len(failed) == 1
+            assert failed[0]["process_id"] == "p-parser-a"
+            assert failed[0]["process_name"] == "parser-instance-a"
+            assert failed[0]["server_name"] == "demo-core-01"
+            assert failed[0]["error_code"] == "SOURCE_NOT_FOUND"
+            assert failed[0]["bytes"] == 0 and failed[0]["checksum"] is None
+            assert all(s["status"] == "completed" for s in job["coverage"] if s not in failed)
+            investigation = base + f"/investigations/{created['investigation_id']}"
+            # All missing still fails, rather than creating an empty successful job.
+            only_missing = {**payload, "process_ids": ["p-parser-a"]}
+            for route in ("/collections/plan", "/collections"):
+                response = await inspector.post(base + route, json=only_missing)
+                assert response.status_code == 422, response.text
+                assert response.json()["error"]["code"] == "SOURCE_NOT_FOUND"
+                assert response.json()["error"]["details"]["source_failures"] == [
+                    {
+                        "host": "demo-core-01",
+                        "process": "parser-instance-a",
+                        "path": "/var/log/inspector-demo/parser/app.log",
+                    }
+                ]
+        async with foundation.client(foundation.alice) as reopened:
+            retained = await reopened.get(investigation)
+            assert retained.json()["coverage"] == job["coverage"]
+            query = await reopened.post(
+                investigation + "/query",
+                json={"process_ids": payload["process_ids"], "from": FROM, "to": TO, "limit": 200},
+            )
+            assert query.status_code == 200, query.text
+            result = query.json()
+            assert result["partial"] is True and result["availability"] == "partial"
+            assert result["items"] and {e["process_id"] for e in result["items"]} == {"p-ingest-a"}
+        assert not state.commands and not state.mutations
 
 
 async def test_missing_active_source_warning_survives_collection_and_reopen(foundation, tmp_path):

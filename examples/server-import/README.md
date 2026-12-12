@@ -20,7 +20,7 @@ in an Ansible inventory or a ZIP. Full project import/export remains version 2.0
 | `server.subsystem_id` | No | Existing subsystem ID, or a new ID to propose creating. If omitted, assign the host in the import wizard. A newly created subsystem initially uses its ID as its display name. |
 | `services` | Yes | Configured service instances on this host. An empty array imports only the host. |
 | `services[].id` | Yes | Permanent local service-instance key, unique within this host. Keep it unchanged through renames. |
-| `services[].name` | Yes | Display name, unique among processes in the selected System, ignoring case. Prefix with the host name for common services. |
+| `services[].name` | Yes | Display name, unique among processes on this server, ignoring case. The same name may appear on other servers; no host prefix is needed. |
 | `services[].pcs_resource_name` | No | Optional PCS resource label; omit or use `null` when unused. |
 | `services[].log_source` | Yes | One logical plain-file log source, including any rotations/archives, as described below. |
 

@@ -6456,6 +6456,36 @@
         ],
         "title": "ChangePasswordInput"
       },
+      "ConflictResolution": {
+        "properties": {
+          "target_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "Target Id"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z_]{1,64}(\\.[a-z_]{1,64})?$",
+            "title": "Field"
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "import"
+            ],
+            "title": "Choice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_id",
+          "field",
+          "choice"
+        ],
+        "title": "ConflictResolution"
+      },
       "CorrelationInput": {
         "properties": {
           "process_ids": {
@@ -7200,6 +7230,28 @@
             "type": "string",
             "title": "Process Id"
           },
+          "server_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Name"
+          },
+          "process_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Process Name"
+          },
           "remote_path": {
             "type": "string",
             "title": "Remote Path"
@@ -7682,6 +7734,17 @@
           "estimated_bytes": {
             "type": "integer",
             "title": "Estimated Bytes"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
           }
         },
         "additionalProperties": false,
@@ -8712,6 +8775,14 @@
             "type": "object",
             "maxProperties": 1000,
             "title": "New Subsystem Names"
+          },
+          "conflict_resolutions": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictResolution"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Conflict Resolutions"
           },
           "preserve_existing_documentation": {
             "type": "boolean",

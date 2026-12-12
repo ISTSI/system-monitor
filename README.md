@@ -1,5 +1,98 @@
 # System Inspector — Codex implementation package
 
+**9 December 2026 alphabetical logical process checklist - installed at https://localhost:8445:**
+Add/Edit logical process lists physical instances alphabetically by process
+name, then by hostname. Existing membership and configured order are preserved.
+Refresh with **Ctrl+F5**. Frontend-only, no restart or migration.
+See [verification](progress/STATUS.md).
+
+**9 December 2026 logical flow endpoint selectors - installed at https://localhost:8445:**
+Add/Edit flow lists configured logical processes only, alphabetically with
+natural numeric suffix order, from either perspective. Existing flows and
+physical interchange are unchanged. Refresh with **Ctrl+F5**.
+Frontend-only; no restart or migration. See [verification](progress/STATUS.md).
+
+**9 December 2026 direct log review - installed at https://localhost:8445:**
+Personal investigation workspace starts collapsed and minimizes on a new
+collection. Completed and partial collections scroll to log review once
+initial results are available; expand tools when needed. Refresh with
+**Ctrl+F5**. Frontend-only update; no restart or database migration.
+See [verification](progress/STATUS.md).
+
+**9 December 2026 source access diagnostics and operator log ordering - installed at https://localhost:8445:**
+History/live labels use System names instead of long IDs; inaccessible
+configured log sources report host, process and attempted file/pattern.
+New records in both operator logs place IDs after human-readable fields.
+Existing log files are retained. Refresh with **Ctrl+F5**. No migration;
+all durable database data, sessions, state/cache and other services were
+preserved. See [verification](progress/STATUS.md).
+
+**9 December 2026 compact process selection and name-only search - installed at https://localhost:8445:**
+Log history and Live monitor show checked sources by default; the eye icon
+reveals all configured processes. Logical and physical selections are retained
+independently when switching perspectives. Process searches match display
+names only, not PCS group metadata. Refresh with **Ctrl+F5**. No migration;
+all 52 database table digests, sessions, state/cache and other services
+were preserved. See [verification](progress/STATUS.md).
+
+**9 December 2026 clean PCS physical process names — installed on https://localhost:8445:**
+Schema 0018_process_server_names now permits identical process display names on
+different servers. Updated PCS dumps omit the host prefix; reimport using the
+same source to review and rename existing instances. Refresh with **Ctrl+F5**.
+All 51 non-version tables matched before restart; original sessions/state/cache
+and other services were preserved. See [verification](progress/STATUS.md).
+
+**8 December 2026 partial historical retrieval - installed at https://localhost:8445:**
+Missing configured log files now produce a process/host/path warning while
+available sources continue collecting. Partial coverage is retained when the
+collection is reopened. Refresh with **Ctrl+F5**. No migration was needed;
+all 52 expected table digests and state/cache were preserved. See
+[deployment verification](progress/STATUS.md).
+
+**8 December 2026 operational logs - installed at https://localhost:8445:**
+The local `monitor-logs/` folder contains `monitor-app.log` (committed
+configuration changes) and `monitor-ssh.log` (SSH/SFTP attempts and results,
+including operation reason, file paths and safe error codes). Both survive
+runtime replacement and rotate automatically. See the
+[operator instructions](deploy/local-mariadb/README.md#host-side-operational-log-files).
+
+**7 December 2026 logical resource-group resizing - installed at https://localhost:8445:**
+Administrators can resize group frames using the bottom-right grip or arrow
+keys on the focused grip. Sizes save automatically, never clip member cards
+and do not move them. No MariaDB migration is required. Refresh with **Ctrl+F5**.
+All 52 expected database table digests and state/cache were preserved.
+See [deployment verification](progress/STATUS.md).
+
+
+**7 December 2026 logical topology editing - installed at https://localhost:8445:** Administrators
+can drag logical cards in either free or grouped layout and move a full
+resource group by its heading. Movement saves automatically and supports
+Undo/Redo. Grouped positions remain separate from free-layout coordinates;
+Inspectors remain read-only. The matching backend contract accepts optional
+grouped coordinates without a MariaDB migration. Refresh with **Ctrl+F5**.
+All 52 expected database table digests and retained state/cache were verified.
+See [deployment verification](progress/STATUS.md).
+
+
+**7 December 2026 inventory conflict resolution — installed at https://localhost:8445:** manual
+connection/server/process field conflicts now have Keep Inspector / Use dump
+choices in the import preview, including bulk choices and a fresh reviewed
+preview before commit. Kept settings persist across an unchanged reimport.
+Refresh with **Ctrl+F5**, then reopen the inventory wizard. No MariaDB
+migration was needed; all 52 expected table digests and state/cache were
+preserved. See [inventory guide](docs/10_ANSIBLE_IMPORT.md) and
+[deployment verification](progress/STATUS.md).
+
+**7 December 2026 PCS resource groups — installed at https://localhost:8445:** the offline PCS
+exporter includes the actual CIB group ID in canonical Ansible process
+records. The logical topology can group cards into matching resource group
+frames and explorer sections, select their member sources, and retain
+manual grouping overrides. Reimport a fresh dump into the same inventory
+source to enrich older configurations. Refresh with **Ctrl+F5**. MariaDB
+remains at `0017_logical_topology`; all 52 expected table digests, state/cache
+and original sessions were preserved. See [PCS export guide](discover/PCS_EXPORT.md)
+and [deployment verification](progress/STATUS.md).
+
 **7 December 2026 regular logical layout and flow reversal — installed at https://localhost:8445:**
 the logical diagram and details now use the available workspace height even
 outside full screen. Add/Edit flow includes **Reverse direction / Odwróć kierunek**

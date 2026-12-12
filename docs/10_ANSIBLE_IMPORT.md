@@ -160,11 +160,37 @@ A normal inventory can contain only hosts. Import such a file successfully with 
 
 Optional `inspector_processes` is an application-specific literal list of records: stable local `id`, distinct display `name`, optional `pcs_resource_name`, and `log_source` matching `project.schema.json` (`active_path`, rotated patterns, archive/member selectors, parser ID, encoding, symlink policy). The same configured executable instance must retain identity on reimport. All parser/connection/process/flow references resolve **inside the target system**. A missing parser can be mapped to a same-system parser in the wizard; absent definitions do not create an executable parser. Read the structured sample under `examples/ansible/`.
 
+The optional `pcs_resource_group` is a literal PCS group ID (or explicit null
+for standalone). A named group requires a resource name. Omission in a
+legacy dump retains existing group metadata on reimport. The importer
+previews the field, and an exact cluster/resource agreement among known
+replicas derives the logical process's group. Contradictory known group
+declarations warn and leave automatic grouping unset. Explicit manual visual
+group choices survive reimport.
+
 ## Reconciliation and transactions
 
 The application allocates a stable `inventory_source_id` per target system. Select it on repeat imports; a changed filename does not create a new source automatically, and two distinct inventories named `hosts` are not merged. A host mapping key is `(project_id, inventory_source_id, inventory_hostname)`. Optional process identity adds host alias plus extension `id`. Do not match by IP alone, including the common case of overlapping addresses in two environments.
 
 Preview classifies added/unchanged/changed/conflicting/unassigned/omitted/absent records and proposed target IDs. Show field provenance and preserve existing documentation, manually changed values, view geometry, flows and unrelated process records by default. Imported structural changes require explicit acceptance. Missing hosts/processes are **not** deleted; report them and require separate lifecycle/edit action for removal. A subsequent manual edit to an imported field is a conflict to review, not permission for silent overwrite.
+
+For a manual-field conflict, the review displays the Inspector value and
+the normalized incoming dump proposal side by side. Choose **Keep Inspector
+setting** or **Use dump setting** independently for each conflicting field
+(server/connection leaves, process fields and an atomic log-source definition).
+Bulk choices apply only to the listed manual conflicts. Recalculate the
+preview, review the resulting exact changes and commit; choosing a
+resolution invalidates the preceding preview. All normal validation and
+approval rules still apply. Missing mapped entities and structural/validation
+conflicts cannot be overridden by a field choice.
+
+A kept field retains its acknowledged current and incoming values in the
+source's existing field baseline JSON. Identical later reimports preserve it,
+while a changed Inspector value or changed incoming proposal requires a new
+decision. An Administrator can change a prior kept decision to Use dump.
+Baseline changes advance the project revision even when no topology value
+changes, preventing a concurrent stale preview from replacing an acknowledged
+choice. A fully unchanged repeat remains a no-op.
 
 The server keeps a sanitized normalized preview, mapping hash, content/manifest digest, project ID/revision, source ID, actor/auth version and expiry. Resolve credentials through references without staging secret values in the preview. Changing files/mappings/project requires a new preview. Commit uses only the stored normalized data plus the precondition; no client-supplied replacement payload. Cross-project or another owner's preview lookup returns 404; stale revision/auth/mapping/content or expiry is rejected. One MariaDB transaction reconciles model rows, source mappings and revision, or leaves all unchanged. In-flight sessions retain their original source snapshot; accepted edits cannot retarget them. Inventory import never edits accounts, DB location, global settings or another system.
 
@@ -207,3 +233,9 @@ The PCS exporter uses the explicit operator-selected --log-root as
 its root proposal, for example `"inspector_log_roots": ["/var/log/mc"]`.
 This handles a large set of sibling log directories without relaxing
 the connection schema or bypassing SSH access approval.
+
+Physical process names are casefold-unique per server, not per project.
+Different hosts may declare the same name; physical IDs and source mapping
+keys remain unchanged. A PCS dump uses the resource name without a host
+prefix. Reimport through the same inventory source previews a name change
+on the existing instance, subject to ordinary manual-edit conflict handling.

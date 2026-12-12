@@ -35,6 +35,7 @@ test('logical cluster flow persistence, physical placement and independent selec
   config.project = original.config.project;
   const instance = config.processes[0], server = config.servers.find(s => s.id === instance.server_id)!;
   server.tags = ['pcs-cluster-test'];
+  instance.pcs_resource_group = 'mc-store-2';
   config.servers.push({ ...server, id: 'cluster-node-b', name: 'Cluster B' });
   config.processes.push({ ...instance, id: 'cluster-instance-b', name: 'Ingest instance B', server_id: 'cluster-node-b' });
   const saved = await page.request.put('/api/v1/projects/' + project_id + '/topology', { headers: h, data: { expected_revision: original.revision, config } });
@@ -42,6 +43,7 @@ test('logical cluster flow persistence, physical placement and independent selec
   const model: Topology = await saved.json();
   expect(model.logical_materialized).toBe(true);
   const group = model.config.logical_processes!.find(g => g.instance_ids.includes(instance.id))!;
+  expect(group.pcs_resource_group).toBe('mc-store-2');
   expect(group.instance_ids.sort()).toEqual([instance.id, 'cluster-instance-b'].sort());
   expect(model.config.logical_processes!.length).toBe(config.processes.length - 1);
   expect(model.config.logical_flows!.length).toBe(config.flows.length);
@@ -49,13 +51,18 @@ test('logical cluster flow persistence, physical placement and independent selec
   await expect(page.getByRole('button', { name: 'Logical topology', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const logical = page.locator('.logical-canvas');
   await expect(logical.locator('.logical-card')).toHaveCount(model.config.logical_processes!.length);
+  await expect(logical.locator('.resource-group-frame')).toHaveCount(2);
   await expect(logical.locator('.react-flow__edge')).toHaveCount(config.flows.length);
   await logical.getByText(group.name, { exact: true }).click();
   await expect(page.locator('.logical-details input[type=checkbox]:checked')).toHaveCount(2);
-  await page.screenshot({ path: resolve('../verification/logical-topology-browser.png'), animations: 'disabled', fullPage: true });
+  await page.screenshot({ path: resolve(process.env.INSPECTOR_E2E_SCREENSHOT_DIR ?? '../verification', 'logical-topology-browser.png'), animations: 'disabled', fullPage: true });
   const other = await context.newPage();
   await other.goto('/systems/' + project_id + '/topology');
   await expect(other.locator('.logical-card')).toHaveCount(model.config.logical_processes!.length);
+  await page.getByRole('button', { name: 'Group by resource group', exact: true }).click();
+  await expect(page.locator('.resource-group-frame')).toHaveCount(0);
+  await expect(other.locator('.resource-group-frame')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Group by resource group', exact: true }).click();
   await expect(other.locator('.logical-details')).toHaveCount(0);
   await page.locator('.logical-details').getByRole('button', { name: 'Inspect selected history', exact: true }).click();
   await expect(page.locator('.history-processes:visible input[data-process-id="' + instance.id + '"]')).toBeChecked();
@@ -112,6 +119,7 @@ test('logical cluster flow persistence, physical placement and independent selec
   expect((await submitSignIn(page)).status()).toBe(200);
   await page.goto('/systems/' + project_id + '/topology');
   await expect(page.locator('.logical-card')).toHaveCount(model.config.logical_processes!.length);
+  await expect(page.locator('.resource-group-frame')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Add logical process', exact: true })).toHaveCount(0);
   await page.locator('.logical-canvas').getByText(group.name, { exact: true }).click();
   await expect(page.locator('.logical-details input[type=checkbox]:checked')).toHaveCount(2);
@@ -119,7 +127,7 @@ test('logical cluster flow persistence, physical placement and independent selec
   const previousTheme = await page.locator('html').getAttribute('data-theme');
   await setAppearance(page, 'dark');
   await expect(page.locator('.logical-details input[type=checkbox]:checked')).toHaveCount(2);
-  await page.screenshot({ path: resolve('../verification/logical-topology-browser-dark.png'), animations: 'disabled', fullPage: true });
+  await page.screenshot({ path: resolve(process.env.INSPECTOR_E2E_SCREENSHOT_DIR ?? '../verification', 'logical-topology-browser-dark.png'), animations: 'disabled', fullPage: true });
   if (previousTheme === 'light') await setAppearance(page, 'light');
   const safe = await read(page, project_id);
   expect(safe.config.connections).toBeUndefined();

@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from inspector import logical_topology, project_config, services
 from inspector.domain import ID_PATTERN, Principal, ProjectContext
 from inspector.errors import DomainError
+from inspector.operation_logs import queue_config_change
 from inspector.persistence.models import (
     ConfigPreview,
     ConnectionProfile,
@@ -148,6 +149,43 @@ class SearchResponse(StrictInput):
     results: list[SearchResult]
 
 
+def search_config(config: dict, query: str) -> list[dict]:
+    """Match processes by their displayed names, never by group metadata."""
+    needle = query.casefold()
+    results = []
+    for collection in (
+        "subsystems",
+        "servers",
+        "processes",
+        "logical_processes",
+        "logical_flows",
+    ):
+        kind = COLLECTIONS[collection][0]
+        for item in config[collection]:
+            text = item["name"]
+            if collection not in ("processes", "logical_processes"):
+                text = "\n".join(
+                    [
+                        text,
+                        item.get("description", ""),
+                        item.get("protocol") or "",
+                        *item.get("tags", []),
+                    ]
+                )
+            if needle in text.casefold():
+                view = next(
+                    (
+                        view["id"]
+                        for view in config["views"]
+                        if any(node["element_id"] == item["id"] for node in view["nodes"])
+                        or item["id"] in view["flow_ids"]
+                    ),
+                    None,
+                )
+                results.append(dict(kind=kind, id=item["id"], name=item["name"], view_id=view))
+    return results
+
+
 class ExportResponse(StrictInput):
     project_id: str
     format: Literal["json", "yaml"]
@@ -206,7 +244,16 @@ def response(project: Project, state: TopologyState, actor: Principal) -> dict:
             "processes": [
                 {
                     k: item[k]
-                    for k in ("id", "name", "server_id", "pcs_resource_name", "description", "tags")
+                    for k in (
+                        "id",
+                        "name",
+                        "server_id",
+                        "pcs_resource_name",
+                        "pcs_resource_group",
+                        "description",
+                        "tags",
+                    )
+                    if k in item
                 }
                 for item in config["processes"]
             ],
@@ -214,6 +261,11 @@ def response(project: Project, state: TopologyState, actor: Principal) -> dict:
             "views": config["views"],
             "logical_processes": config["logical_processes"],
             "logical_flows": config["logical_flows"],
+            **(
+                {"logical_group_sizes": config["logical_group_sizes"]}
+                if "logical_group_sizes" in config
+                else {}
+            ),
         }
     editable = actor.role == "administrator" and not project.archived
     return dict(
@@ -665,6 +717,30 @@ async def save(
     services.audit(
         session, actor, f"topology.{history}", project.id, project.id, services.utc_now_us()
     )
+    before, after = indexed(old_config), indexed(value)
+    for operation, entries in delta.items():
+        for entry in entries:
+            details = {}
+            if operation == "updated":
+                original = before[entry["id"]][1]
+                updated = after[entry["id"]][1]
+                details["changed_fields"] = sorted(
+                    field
+                    for field in original.keys() | updated.keys()
+                    if original.get(field) != updated.get(field)
+                )
+            queue_config_change(
+                session,
+                action=operation,
+                project_id=project.id,
+                system_name=project.name,
+                actor_id=actor.user_id,
+                revision=project.revision,
+                change=history,
+                outcome="success",
+                **entry,
+                **details,
+            )
     await session.flush()
     return response(project, state, actor)
 
@@ -843,40 +919,8 @@ def build_topology_router(transaction: Any, authenticated: Any, protected_write:
         project_id: str, payload: SearchInput, actor: Writer, session: Session
     ) -> dict:
         _actor, project, state = await context(session, actor, project_id, "topology.search")
-        needle = payload.q.casefold()
-        results = []
         config = await cpu_work(lambda: logical_topology.materialize(state.config))
-        for collection in (
-            "subsystems",
-            "servers",
-            "processes",
-            "logical_processes",
-            "logical_flows",
-        ):
-            kind = COLLECTIONS[collection][0]
-            for item in config[collection]:
-                text = "\n".join(
-                    [
-                        item["name"],
-                        item.get("description", ""),
-                        item.get("pcs_resource_name") or "",
-                        item.get("pcs_resource") or "",
-                        item.get("pcs_cluster") or "",
-                        item.get("protocol") or "",
-                        *item.get("tags", []),
-                    ]
-                )
-                if needle in text.casefold():
-                    view = next(
-                        (
-                            view["id"]
-                            for view in state.config["views"]
-                            if any(node["element_id"] == item["id"] for node in view["nodes"])
-                            or item["id"] in view["flow_ids"]
-                        ),
-                        None,
-                    )
-                    results.append(dict(kind=kind, id=item["id"], name=item["name"], view_id=view))
+        results = search_config(config, payload.q)
         return dict(project_id=project.id, results=results)
 
     @router.post(

@@ -36,6 +36,7 @@ verification/
 *.sql.gz
 *.dump
 *.log
+/monitor-logs/
 *.gz
 *.zip
 !fixtures/inventory/browser-source-order.zip

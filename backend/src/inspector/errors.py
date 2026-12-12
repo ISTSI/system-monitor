@@ -4,3 +4,7 @@ class DomainError(Exception):
         self.code = code
         self.message = message
         self.status = status
+        # Only authorized services may populate the public details envelope.
+        # The low-level SFTP layer records the failed path separately.
+        self.details: dict[str, object] = {}
+        self.source_path: str | None = None

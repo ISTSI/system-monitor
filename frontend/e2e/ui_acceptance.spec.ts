@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applyHistoricalFilters, fillHistoricalFilters, openPreferences, serveBuiltAssets, setAppearance, setHistoricalCollectionRange, submitSignIn, systemAction } from './ui';
+import { expandInvestigationTools, applyHistoricalFilters, fillHistoricalFilters, openPreferences, serveBuiltAssets, setAppearance, setHistoricalCollectionRange, submitSignIn, systemAction } from './ui';
 import type { Config } from '../src/topology';
 
 const enabled = process.env.INSPECTOR_E2E_URL === 'https://localhost:8449';
@@ -92,6 +92,7 @@ async function openSystem(page: Page, id = systemA, section = 'topology') {
 }
 async function startFive(page: Page) {
   await page.getByRole('button', { name: /^Live monitor/ }).click();
+  await page.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const choices = page.getByRole('group', { name: 'Processes to monitor', exact: true }).getByRole('checkbox');
   expect(await choices.count()).toBe(5);
   for (const box of await choices.all()) await box.check();
@@ -145,6 +146,9 @@ for (const role of ['administrator', 'inspector'] as const) test(`${role} visual
         await connectionTest.getByRole('button', { name: 'Test configured log paths', exact: true }).click();
         await expect(connectionTest.locator('.source-path-results')).toContainText('Accessible');
         await capture(page, `${label}-configured-path-checks`); await page.keyboard.press('Escape');
+        const connections = page.getByRole('dialog', { name: 'Connection profiles', exact: true });
+        await expect(connections).toBeVisible();
+        await connections.getByRole('button', { name: 'Close dialog', exact: true }).click();
         await systemAction(page, 'Import Ansible inventory files');
         await expect(page.getByRole('dialog', { name: 'Import Ansible inventory files', exact: true })).toBeVisible();
         await expect(page.getByLabel('Existing inventory source', { exact: true })).toBeEnabled();
@@ -179,6 +183,9 @@ for (const role of ['administrator', 'inspector'] as const) test(`${role} visual
         await expect(dialog.getByRole('region', { name: 'Parser sample results', exact: true })).toContainText('Unknown timestamp');
         await capture(page, `${label}-parser-uploaded-sample`);
         await page.keyboard.press('Escape');
+        const parsers = page.getByRole('dialog', { name: 'Parser profiles', exact: true });
+        await expect(parsers).toBeVisible();
+        await parsers.getByRole('button', { name: 'Close dialog', exact: true }).click();
       } else {
         await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'System', exact: true })).toHaveCount(0);
@@ -275,6 +282,7 @@ for (const role of ['administrator', 'inspector'] as const) test(`${role} visual
   await expect(duplicate.getByTestId('live-session-id')).toHaveCount(0);
   await duplicate.close(); await secondPage.close();
   await page.getByRole('link', { name: 'Log history', exact: true }).click();
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const processes = page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('checkbox');
   for (const box of await processes.all()) await box.check();
   await setHistoricalCollectionRange(page, { from: '2026-10-16T12:00:00.000000Z', to: '2026-10-16T12:00:02.000000Z' });
@@ -294,6 +302,7 @@ for (const role of ['administrator', 'inspector'] as const) test(`${role} visual
       await expect(page.locator('.log-message mark').first()).toBeInViewport(); await contrast(page, `${label}-historical-highlights`);
       await page.getByText('Per-source coverage and failures', { exact: true }).click();
       await capture(page, `${label}-coverage`); await page.getByText('Per-source coverage and failures', { exact: true }).click();
+      await expandInvestigationTools(page);
       await page.getByRole('button', { name: 'Import offline bundle', exact: true }).click();
       await capture(page, `${label}-offline-import`);
       await page.getByRole('button', { name: 'Validate and preview bundle', exact: true }).click();

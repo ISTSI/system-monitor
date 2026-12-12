@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from inspector import foundation, services, ssh_files, ssh_transport
 from inspector.domain import Principal
 from inspector.errors import DomainError
+from inspector.operation_logs import ssh_preflight
 from inspector.persistence.models import (
     ApplicationSetting,
     Audit,
@@ -691,14 +692,15 @@ class SourceAccess:
         payload: SourceTestInput,
         session_hash: str | None,
     ) -> dict[str, Any]:
-        before = await self.prepare(
-            actor,
-            project_id,
-            connection_id,
-            payload.expected_config_revision,
-            session_hash,
-            action="source.test",
-        )
+        with ssh_preflight("test configured log paths", project_id, connection_id):
+            before = await self.prepare(
+                actor,
+                project_id,
+                connection_id,
+                payload.expected_config_revision,
+                session_hash,
+                action="source.test",
+            )
         async with self.sessions.begin() as session:
             processes = await self._processes(session, project_id, connection_id)
         self.ssh._reserve(actor)
@@ -708,6 +710,9 @@ class SourceAccess:
             async with ssh_files.open_files(
                 before.target,
                 before.jump,
+                cause="test configured log paths",
+                project_id=project_id,
+                connection_id=connection_id,
                 allow_loopback=self.ssh.config.ssh_allow_loopback,
                 timeout_seconds=30,
                 max_candidates=self.ssh.config.history_limits.get(
@@ -748,7 +753,7 @@ class SourceAccess:
                                 accessible=False,
                                 candidate_count=0,
                                 estimated_bytes=0,
-                                warning=str(error),
+                                warning=f"{error.message} ({error.source_path or process['log_source']['active_path']})",
                             )
                         )
             return results

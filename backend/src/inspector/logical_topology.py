@@ -25,6 +25,35 @@ def pcs_key(process: dict, servers: dict) -> tuple[str, str] | None:
     return None
 
 
+def resource_group(logical: dict, physical: dict, servers: dict) -> tuple[str | None, bool]:
+    """Return agreed CIB group metadata; omitted old fields are unknown.
+
+    A logical process with deliberately mixed resource or cluster membership
+    must not inherit an automatic PCS group from just one of its instances.
+    Explicit standalone (null) contradicts a named group.
+    """
+    key = (logical["pcs_cluster"], logical["pcs_resource"])
+    if key[0] is None:
+        return None, False
+    instances = [physical[pid] for pid in logical["instance_ids"]]
+    if any(pcs_key(p, servers) != key for p in instances):
+        return None, False
+    declared = {p["pcs_resource_group"] for p in instances if "pcs_resource_group" in p}
+    if len(declared) > 1:
+        return None, True
+    return next(iter(declared), None), False
+
+
+def resource_group_conflicts(config: dict) -> list[str]:
+    physical = {p["id"]: p for p in config["processes"]}
+    servers = {s["id"]: s for s in config["servers"]}
+    return [
+        g["id"]
+        for g in config.get("logical_processes", [])
+        if resource_group(g, physical, servers)[1]
+    ]
+
+
 def materialize(config: dict, *, convert_flows: list[dict] | None = None) -> dict:
     """Preserve an explicit grouping; add only previously unassigned instances.
 
@@ -106,6 +135,14 @@ def materialize(config: dict, *, convert_flows: list[dict] | None = None) -> dic
         group["instance_ids"].append(process["id"])
         members[process["id"]] = group["id"]
 
+    physical = {p["id"]: p for p in value["processes"]}
+    for group in groups:
+        declared_group, _conflict = resource_group(group, physical, servers)
+        if declared_group is None:
+            group.pop("pcs_resource_group", None)
+        else:
+            group["pcs_resource_group"] = declared_group
+
     if legacy or convert_flows:
         flow_names = {f["name"].casefold() for f in flows}
         for flow in value["flows"] if legacy else convert_flows or []:
@@ -166,6 +203,8 @@ def prepare(config: dict, previous: dict | None = None) -> dict:
     value = copy.deepcopy(config)
     value["logical_processes"] = copy.deepcopy(previous["logical_processes"])
     value["logical_flows"] = copy.deepcopy(previous["logical_flows"])
+    if "logical_group_sizes" in previous:
+        value["logical_group_sizes"] = copy.deepcopy(previous["logical_group_sizes"])
     retained = {p["id"] for p in value["processes"]}
     for group in value["logical_processes"]:
         group["instance_ids"] = [pid for pid in group["instance_ids"] if pid in retained]

@@ -31,6 +31,7 @@
           "id": {"$ref": "#/$defs/id"},
           "name": {"$ref": "#/$defs/name"},
           "pcs_resource_name": {"type": ["string", "null"], "maxLength": 65536},
+          "pcs_resource_group": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"},
           "log_source": {"$ref": "#/$defs/logSource"}
         }
       }

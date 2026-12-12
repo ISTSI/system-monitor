@@ -54,6 +54,7 @@ async function open(page: Page, id = systemA) {
 }
 
 async function collect(page: Page, preview = true) {
+  await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
   const processes = page.getByRole('group', { name: 'Configured processes' }).getByRole('checkbox');
   expect(await processes.count()).toBe(5);
   for (const process of await processes.all()) await process.check();
@@ -441,6 +442,7 @@ test.describe('UTC date and time controls', () => {
     test.setTimeout(120000);
     await login(page, 'inspector'); await open(page);
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('America/Los_Angeles');
+    await page.getByRole('group', { name: 'Configured processes', exact: true }).getByRole('button', { name: 'Show all configured processes' }).click();
     await page.getByRole('group', { name: 'Configured processes' }).getByRole('checkbox').first().check();
     const range = page.getByRole('group', { name: 'Collection time range', exact: true });
     const start = range.getByLabel('From UTC (inclusive)', { exact: true });

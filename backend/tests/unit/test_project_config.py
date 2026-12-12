@@ -481,3 +481,17 @@ def test_bundled_schemas_match_authoritative_contracts():
         assert json.loads(
             (ROOT / "backend/src/inspector/contracts" / name).read_text(encoding="utf-8")
         ) == json.loads((ROOT / "contracts" / name).read_text(encoding="utf-8"))
+
+
+def test_physical_names_are_casefold_unique_per_server_not_project():
+    value = sample()
+    first = value["processes"][0]
+    other = next(p for p in value["processes"] if p["server_id"] != first["server_id"])
+    first["name"] = "Straße"
+    other["name"] = "STRASSE"
+    validate_project(value)
+    duplicate = copy.deepcopy(first)
+    duplicate["id"] = "another-process"
+    duplicate["name"] = "STRASSE"
+    value["processes"].append(duplicate)
+    reject(value, "duplicate process name on this server")

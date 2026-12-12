@@ -62,7 +62,8 @@ def test_cluster_placement_and_static_import(tmp_path):
     a, b, c = (hosts["cluster-" + n]["inspector_processes"] for n in ("a", "b", "c"))
     assert len(a) == len(b) == 1 and c == []
     assert a[0]["id"] == b[0]["id"] == a[0]["pcs_resource_name"] == "receiver-vmail-a"
-    assert a[0]["name"] != b[0]["name"]
+    assert a[0]["pcs_resource_group"] == b[0]["pcs_resource_group"] == "applications"
+    assert a[0]["name"] == b[0]["name"] == "receiver-vmail-a"
     assert a[0]["log_source"]["active_path"] == "/var/log/mc/vmail.log"
     assert a[0]["log_source"] == b[0]["log_source"]
     assert "do-not-export" not in json.dumps(doc)
@@ -76,6 +77,21 @@ def test_cluster_placement_and_static_import(tmp_path):
     parsed = parse_inventory("cluster.json", json.dumps(doc).encode(), "canonical_json")
     assert len(parsed["hosts"]) == 3
     assert all("pcs-cluster-test" in h["groups"] for h in parsed["hosts"])
+    assert {p["pcs_resource_group"] for host in parsed["hosts"] for p in host["processes"]} == {
+        "applications"
+    }
+
+
+def test_standalone_resource_exports_explicit_null_group(tmp_path):
+    manifest = fixture(tmp_path)
+    xml = CIB.replace('<group id="applications">', "").replace("</group>", "")
+    doc = convert(tmp_path, manifest, xml)
+    processes = [
+        p for host in doc["_meta"]["hostvars"].values() for p in host["inspector_processes"]
+    ]
+    assert processes and all(
+        "pcs_resource_group" in p and p["pcs_resource_group"] is None for p in processes
+    )
 
 
 def test_missing_placement_and_invalid_node_fail_closed(tmp_path):
@@ -1121,3 +1137,37 @@ def test_missing_log_bind_gets_distinct_diagnostic(tmp_path):
         log_snapshot=logs,
     )
     assert "No explicit host log bind" in report[0]["reason"]
+
+
+def test_reimport_replaces_old_host_prefix_without_changing_physical_or_logical_identity(tmp_path):
+    from test_inventory_reconcile import config, mapping, merge, rows
+
+    manifest = fixture(tmp_path)
+    manifest["resources"]["receiver-vmail-a"]["parser_id"] = "parser-iso-utc"
+    clean = convert(tmp_path, manifest)
+    old = json.loads(json.dumps(clean))
+    for alias, node in old["_meta"]["hostvars"].items():
+        for process in node["inspector_processes"]:
+            process["name"] = f"{alias}: {process['id']}"
+    selected = mapping(group_to_subsystem={}, tag_only_groups=["pcs-cluster-test"])
+    first = merge(
+        config(), parse_inventory("old.json", json.dumps(old).encode(), "canonical_json"), selected
+    )
+    assert first["can_commit"], first["conflicts"]
+    hosts, processes = rows(first)
+    current = first["config"]
+    second = merge(
+        current,
+        parse_inventory("clean.json", json.dumps(clean).encode(), "canonical_json"),
+        selected,
+        hosts,
+        processes,
+    )
+    assert second["can_commit"], second["conflicts"]
+    renamed = second["config"]
+    assert {p["name"] for p in renamed["processes"]} == {"receiver-vmail-a"}
+    assert {(p["id"], p["server_id"]) for p in renamed["processes"]} == {
+        (p["id"], p["server_id"]) for p in current["processes"]
+    }
+    assert renamed["logical_processes"] == current["logical_processes"]
+    assert renamed["views"] == current["views"]

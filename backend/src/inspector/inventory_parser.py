@@ -1214,12 +1214,32 @@ class _Inventory:
                         ),
                         line=process_origin.get("line"),
                     )
-                if set(process) - {"id", "name", "pcs_resource_name", "log_source"}:
+                if set(process) - {
+                    "id",
+                    "name",
+                    "pcs_resource_name",
+                    "pcs_resource_group",
+                    "log_source",
+                }:
                     _fail(
                         "INVALID_PROCESSES",
                         "Process extension contains unsupported fields.",
                         source=process_origin.get("source"),
                         field=prefix,
+                        line=process_origin.get("line"),
+                    )
+                resource_group = process.get("pcs_resource_group")
+                if resource_group is not None and (
+                    not isinstance(resource_group, str)
+                    or not _NAME.fullmatch(resource_group)
+                    or not isinstance(process.get("pcs_resource_name"), str)
+                    or not process["pcs_resource_name"].strip()
+                ):
+                    _fail(
+                        "INVALID_PROCESSES",
+                        "PCS resource group requires a literal group ID and resource name.",
+                        source=process_origin.get("source"),
+                        field=prefix + ".pcs_resource_group",
                         line=process_origin.get("line"),
                     )
                 process_ids.add(process_id)
@@ -1307,6 +1327,7 @@ def _server_document(document: Any, budget: _Budget) -> tuple[dict[str, Any], st
             "user",
             "subsystem_id",
             "pcs_resource_name",
+            "pcs_resource_group",
             "log_source",
             "active_path",
             "rotated_patterns",

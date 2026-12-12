@@ -4,7 +4,7 @@ import { message, request, write } from '../api/client';
 import type { components } from '../api/schema';
 import { formatUtcMicroseconds } from '../utcDateTime';
 import type { Config, Connection } from '../topology';
-import { ErrorNotice, Modal } from './Common';
+import { SystemId, ErrorNotice, Modal } from './Common';
 
 type Access = components['schemas']['AccessResponse'];
 type Inspection = components['schemas']['InspectResponse'];
@@ -114,7 +114,7 @@ export default function ConnectionAccess({ config, connection, onClose, onJump }
 
   const jump = config.connections?.find(item => item.id === connection.jump_connection_id);
   return <Modal title={t("SSH password & connection test")} onClose={() => { if (!busy) onClose(); }}>
-    <p className="target-system">{t("Target system:")} <strong>{config.project.name}</strong><code>{config.project.id}</code></p>
+    <p className="target-system">{t("Target system:")} <strong>{config.project.name}</strong><SystemId id={config.project.id} /></p>
     <div className="connection-target"><strong>{connection.name}</strong><code>{connection.username}@{connection.host} {t("· port")} {connection.port}</code></div>
     {jump && <p className="notice">{t("Via jump host")} {jump.name}{t(". Configure its password and approve its key first.")}<button title={t("Open password and host-key settings for the jump host.")} disabled={!!busy} onClick={() => onJump(jump.id)}>{t("Configure jump host")}</button></p>}
     {error && <ErrorNotice retry={() => { void load(); }}>{t(error)}</ErrorNotice>}
@@ -156,7 +156,7 @@ export default function ConnectionAccess({ config, connection, onClose, onJump }
           <div className="connection-actions">{sourceAccess.manual_confirmation_required && (sourceAccess.approval.approved ? <button title={t("Withdraw permission to collect logs from this configured target.")} disabled={!!busy} onClick={() => { void sourceAction('revoke'); }}>{t("Revoke source approval")}</button> : <button title={t("Authorize read-only collection from this target and its log roots.")} disabled={!!busy || !rootsVerified || !access.credential.configured || !access.host_key.approved} onClick={() => { void sourceAction('approve'); }}>{busy === 'source-approve' ? t("Approving sources…") : t("Approve target and log roots")}</button>)}<button title={t("Check read access to the configured log files and archives.")} className="primary" disabled={!!busy || !sourceAccess.approval.approved} onClick={() => { void sourceAction('test'); }}>{busy === 'source-test' ? t("Checking configured paths…") : t("Test configured log paths")}</button></div>
           {(!access.credential.configured || !access.host_key.approved) && <p className="field-help">{t("Save the password and approve the host key before testing configured log paths.")}</p>}
         </>}
-        {pathTest && <div className="source-path-results" role="status"><strong>{t("Configured path checks ·")} {config.project.name}</strong>{pathTest.processes.map(result => <div key={result.process_id}><strong>{config.processes.find(item => item.id === result.process_id)?.name ?? result.process_id}</strong><span>{result.accessible ? t("Accessible") : t("Access failed")} · {result.candidate_count} {t("candidates ·")} {result.estimated_bytes} {t("estimated bytes")}</span>{result.warning && <p className={result.accessible ? 'field-help' : 'history-warning'}>{result.warning}</p>}</div>)}</div>}
+        {pathTest && <div className="source-path-results" role="status"><strong>{t("Configured path checks ·")} {config.project.name}</strong>{pathTest.processes.map(result => <div key={result.process_id}><strong>{config.servers.find(server => server.id === config.processes.find(item => item.id === result.process_id)?.server_id)?.name ?? t("Unavailable server")}: {config.processes.find(item => item.id === result.process_id)?.name ?? result.process_id}</strong><span>{result.accessible ? t("Accessible") : t("Access failed")} · {result.candidate_count} {t("candidates ·")} {result.estimated_bytes} {t("estimated bytes")}</span>{result.warning && <p className={result.accessible ? 'field-help' : 'history-warning'}>{result.warning}</p>}</div>)}</div>}
       </section>}
     </div>}
     <div className="form-actions"><button title={t("Close connection access settings.")} disabled={!!busy} onClick={onClose}>{t("Close")}</button></div>
